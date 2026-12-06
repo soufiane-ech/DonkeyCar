@@ -58,6 +58,24 @@ le simulateur tourne à ≈ 0,4× le temps réel sur ce PC (les temps restent en
 python scripts/run_driver.py --driver cnn --model models/cnn_multi_v1.pt --scene generated_track --laps 3
 ```
 
+### Tentative d'amélioration (v2) — non retenue
+
+- Enseignants : 35 essais de plus par piste (`teacher_*_v2.json`) → **aucun gain** (plateau).
+- DAgger sur les 3 pistes avec `cnn_multi_v1` au volant (`*_multi_dagger1`, 26 645 images).
+- `cnn_multi_v2` (même réseau, init v1) et `cnn_multi_v2_wide` (réseau 1,5× plus large,
+  2,5 M paramètres, `--width 1.5`). Meilleure erreur de validation (0,121 / 0,113 contre 0,134)
+  mais **pas meilleure conduite** (comparaison dans la même session, 4 min par piste) :
+
+| Tour lancé moyen (sorties) | roboracingleague_1 | generated_track | circuit_launch |
+|---|---|---|---|
+| **cnn_multi_v1** | 15,97 s (0) | **8,81 s (1)** | 15,01 s (0) |
+| cnn_multi_v2 | 16,08 s (0) | 8,94 s (3) | 14,99 s (0) |
+| cnn_multi_v2_wide | 15,96 s (0) | 9,09 s (7) | 14,98 s (2) |
+
+→ `cnn_multi_v1` reste le modèle multi-pistes recommandé. Une erreur de validation plus
+faible ne garantit pas une meilleure conduite ; generated_track (éclairage aléatoire,
+simulateur à 0,4×) reste la piste la plus fragile.
+
 ## Approches testées (4 h, CPU seul)
 
 Chronologie des temps au tour lancé (pilote automatique = enseignant) :

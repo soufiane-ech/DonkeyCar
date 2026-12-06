@@ -98,6 +98,7 @@ def main() -> int:
     ap.add_argument("--flip", action="store_true", help="random left/right mirror (steering negated)")
     ap.add_argument("--color", action="store_true", help="colour cast, saturation, shadows, noise")
     ap.add_argument("--balance", action="store_true", help="each track (scene) gets the same weight")
+    ap.add_argument("--width", type=float, default=1.0, help="network width multiplier (1.5 = wide)")
     args = ap.parse_args()
     torch.set_num_threads(4)
     torch.manual_seed(0)
@@ -120,7 +121,8 @@ def main() -> int:
         p_tr /= p_tr.sum()
     print(f"{len(tr)} train / {len(va)} val frames, brake frames: {int((Y[:, 2] > 0).sum())}")
 
-    model = DriveNet()
+    model = DriveNet(width=args.width)
+    print(f"parameters: {sum(p.numel() for p in model.parameters()) / 1e6:.2f} M (width {args.width})")
     if args.init:
         old = torch.load(args.init, map_location="cpu")["model"]
         own = model.state_dict()
@@ -188,7 +190,7 @@ def main() -> int:
             best, tag = val, "  *saved"
             torch.save({"model": model.state_dict(),
                         "meta": {"sessions": [p.name for p in paths], "epoch": ep + 1,
-                                 "brake_mode": args.brake_mode, "scenes": scene_names,
+                                 "brake_mode": args.brake_mode, "scenes": scene_names, "width": args.width,
                                  "min_brake_speed": min_brake_speed if args.balance else None,
                                  "augment": {"flip": args.flip, "color": args.color, "balance": args.balance},
                                  "val_steer_mse": vs, "val_throttle_mse": vt, "val_brake_acc": vacc}},

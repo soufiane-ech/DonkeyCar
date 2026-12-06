@@ -28,18 +28,21 @@ def preprocess(img: np.ndarray) -> np.ndarray:
 class DriveNet(nn.Module):
     """PilotNet-style CNN (~1M parameters), small enough to train on a CPU."""
 
-    def __init__(self):
+    def __init__(self, width: float = 1.0):
+        """width scales every layer (1.0 = original ~1M-parameter model; 1.5 = "wide")."""
         super().__init__()
 
         def block(i, o, k, s):
             return nn.Sequential(nn.Conv2d(i, o, k, s, padding=k // 2), nn.BatchNorm2d(o), nn.ReLU())
 
+        c = [int(round(ch * width)) for ch in (24, 32, 48, 64, 64)]
         self.features = nn.Sequential(
-            block(3, 24, 5, 2), block(24, 32, 5, 2), block(32, 48, 3, 2),
-            block(48, 64, 3, 1), block(64, 64, 3, 1), nn.Flatten())
-        n = 64 * (IN_H // 8) * (IN_W // 8)
-        self.head = nn.Sequential(nn.Linear(n + 1, 100), nn.ReLU(), nn.Dropout(0.3),
-                                  nn.Linear(100, 50), nn.ReLU(), nn.Linear(50, 3))
+            block(3, c[0], 5, 2), block(c[0], c[1], 5, 2), block(c[1], c[2], 3, 2),
+            block(c[2], c[3], 3, 1), block(c[3], c[4], 3, 1), nn.Flatten())
+        n = c[4] * (IN_H // 8) * (IN_W // 8)
+        h1, h2 = int(round(100 * width)), int(round(50 * width))
+        self.head = nn.Sequential(nn.Linear(n + 1, h1), nn.ReLU(), nn.Dropout(0.3),
+                                  nn.Linear(h1, h2), nn.ReLU(), nn.Linear(h2, 3))
 
     def forward(self, x, speed):
         # x: (B, 3, H, W) float in [0, 1]; speed: (B, 1) scaled
@@ -56,7 +59,7 @@ def to_tensor(batch_uint8: np.ndarray) -> torch.Tensor:
 class CnnDriver:
     def __init__(self, path: str):
         ckpt = torch.load(path, map_location="cpu")
-        self.model = DriveNet()
+        self.model = DriveNet(width=ckpt.get("meta", {}).get("width", 1.0))
         self.model.load_state_dict(ckpt["model"])
         self.model.eval()
         torch.set_num_threads(2)
