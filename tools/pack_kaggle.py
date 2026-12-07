@@ -29,11 +29,15 @@ from donkey.session import validate_session                # noqa: E402
 from scripts.train_cnn import load_one, scene_of           # noqa: E402
 
 # Tracks never used for training: they measure generalisation to an unseen track.
+# mountain_track: only its "_val_clean" sessions are packed (validation / model selection on Kaggle);
+# mini_monaco: never packed (final test).
 HELD_OUT = ("mountain_track", "mini_monaco")
+VAL_TAG = "_val_clean"
 # Default sessions: those labelled by the current (fast) teachers. Older roboracingleague
 # sessions (autopilot_noise, dagger1/2: slower teacher; aggr_noise: too aggressive) are left out
 # so that one track does not get contradictory labels.
-DEFAULT_TAGS = ("_fast_noise", "_fast_dagger1", "_multi_noise", "_multi_dagger1", "_all_noise", "_all_dagger")
+DEFAULT_TAGS = ("_fast_noise", "_fast_dagger1", "_multi_noise", "_multi_dagger1", "_all_noise", "_all_dagger",
+                VAL_TAG)
 
 
 def main() -> int:
@@ -53,7 +57,7 @@ def main() -> int:
     index, total = [], 0
     for p in paths:
         scene = scene_of(p)
-        if scene in HELD_OUT and not args.include_held_out:
+        if scene in HELD_OUT and not args.include_held_out and not (scene == "mountain_track" and VAL_TAG in p.name):
             print(f"  skip {p.name}: {scene} is a held-out test track")
             continue
         if not validate_session(p, decode_every=200)["ok"]:
@@ -69,7 +73,7 @@ def main() -> int:
                 shutil.copy2(src, dst)
         index.append({"file": dst.name, "session": p.name, "scene": scene, "frames": int(len(X))})
         total += dst.stat().st_size
-        print(f"  {p.name}: {scene}, {len(X)} frames")
+        print(f"  {p.name}: {scene}, {len(X)} frames" + ("  (validation only)" if scene in HELD_OUT else ""))
 
     (out / "index.json").write_text(json.dumps(index, indent=1), encoding="utf-8")
     if args.dataset_id:                                         # only needed by the kaggle CLI

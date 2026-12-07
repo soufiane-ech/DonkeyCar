@@ -52,6 +52,87 @@ class DriveNet(nn.Module):
         return torch.tanh(out[:, :1]), torch.sigmoid(out[:, 1:2]), out[:, 2:3]
 
 
+class _BasicBlock(nn.Module):
+    """ResNet basic block, same parameter names as torchvision (ImageNet weights load as is)."""
+
+    def __init__(self, i, o, stride):
+        super().__init__()
+        self.conv1 = nn.Conv2d(i, o, 3, stride, 1, bias=False)
+        self.bn1 = nn.BatchNorm2d(o)
+        self.conv2 = nn.Conv2d(o, o, 3, 1, 1, bias=False)
+        self.bn2 = nn.BatchNorm2d(o)
+        self.relu = nn.ReLU(inplace=True)
+        self.downsample = (nn.Sequential(nn.Conv2d(i, o, 1, stride, bias=False), nn.BatchNorm2d(o))
+                           if stride != 1 or i != o else None)
+
+    def forward(self, x):
+        idt = x if self.downsample is None else self.downsample(x)
+        return self.relu(self.bn2(self.conv2(self.relu(self.bn1(self.conv1(x))))) + idt)
+
+
+class _ResNet18Stem(nn.Module):
+    """First half of ResNet18 (conv1 .. layer2): 64x160 image -> 128 x 8 x 20 feature map.
+    Generic low/mid-level features (edges, lines, textures) learnt on ImageNet: they do not
+    depend on the colours or decor of our few training tracks, which is what generalises."""
+
+    def __init__(self):
+        super().__init__()
+        self.conv1 = nn.Conv2d(3, 64, 7, 2, 3, bias=False)
+        self.bn1 = nn.BatchNorm2d(64)
+        self.relu = nn.ReLU(inplace=True)
+        self.maxpool = nn.MaxPool2d(3, 2, 1)
+        self.layer1 = nn.Sequential(_BasicBlock(64, 64, 1), _BasicBlock(64, 64, 1))
+        self.layer2 = nn.Sequential(_BasicBlock(64, 128, 2), _BasicBlock(128, 128, 1))
+
+    def forward(self, x):
+        return self.layer2(self.layer1(self.maxpool(self.relu(self.bn1(self.conv1(x))))))
+
+
+class DriveNetR(nn.Module):
+    """Multi-track network ("r18l2"): ImageNet-pretrained ResNet18 stem + small driving head.
+
+    - every image is standardised (its own mean / std): brightness and contrast of a track
+      no longer matter;
+    - the head keeps the spatial layout (where the road is in the image) through a 1x1
+      conv + flatten, instead of a global pooling that would throw it away.
+    Same inputs / outputs as DriveNet. ~0.9 M parameters, ~15 ms per image on the PC CPU
+    (TorchScript-frozen by CnnDriver)."""
+
+    arch = "r18l2"
+
+    def __init__(self, dropout: float = 0.5):
+        super().__init__()
+        self.backbone = _ResNet18Stem()
+        self.reduce = nn.Sequential(nn.Conv2d(128, 32, 1, bias=False), nn.BatchNorm2d(32), nn.ReLU(inplace=True))
+        n = 32 * (IN_H // 8) * (IN_W // 8)
+        self.head = nn.Sequential(nn.Flatten(), nn.Dropout(dropout), nn.Linear(n, 128), nn.ReLU(inplace=True))
+        self.out = nn.Sequential(nn.Linear(128 + 1, 64), nn.ReLU(inplace=True), nn.Linear(64, 3))
+
+    def forward(self, x, speed):
+        m = x.mean(dim=(1, 2, 3), keepdim=True)
+        s = x.std(dim=(1, 2, 3), keepdim=True) + 0.05
+        z = self.head(self.reduce(self.backbone((x - m) / s)))
+        out = self.out(torch.cat([z, speed], dim=1))
+        return torch.tanh(out[:, :1]), torch.sigmoid(out[:, 1:2]), out[:, 2:3]
+
+    def load_imagenet(self) -> int:
+        """Copy torchvision's ImageNet ResNet18 weights into the stem (needs torchvision + Internet;
+        only used for training on Kaggle). Returns the number of tensors copied."""
+        import torchvision
+        ref = torchvision.models.resnet18(weights="IMAGENET1K_V1").state_dict()
+        own = self.backbone.state_dict()
+        kept = {k: ref[k] for k in own if k in ref and ref[k].shape == own[k].shape}
+        self.backbone.load_state_dict(kept, strict=False)
+        return len(kept)
+
+
+def build_model(meta: dict) -> nn.Module:
+    """Network described by a checkpoint's meta (older checkpoints: DriveNet)."""
+    if meta.get("arch") == DriveNetR.arch:
+        return DriveNetR()
+    return DriveNet(width=meta.get("width", 1.0))
+
+
 def to_tensor(batch_uint8: np.ndarray) -> torch.Tensor:
     return torch.from_numpy(batch_uint8).permute(0, 3, 1, 2).float().div_(255.0)
 
@@ -59,11 +140,18 @@ def to_tensor(batch_uint8: np.ndarray) -> torch.Tensor:
 class CnnDriver:
     def __init__(self, path: str):
         ckpt = torch.load(path, map_location="cpu")
-        self.model = DriveNet(width=ckpt.get("meta", {}).get("width", 1.0))
+        self.meta = ckpt.get("meta", {})
+        self.model = build_model(self.meta)
         self.model.load_state_dict(ckpt["model"])
         self.model.eval()
         torch.set_num_threads(2)
-        self.meta = ckpt.get("meta", {})
+        if self.meta.get("arch") == DriveNetR.arch:
+            # trace + freeze (BatchNorm folded into the convs): ~2x faster on this CPU
+            x, v = torch.zeros(1, 3, IN_H, IN_W), torch.zeros(1, 1)
+            with torch.no_grad():
+                self.model = torch.jit.optimize_for_inference(torch.jit.freeze(torch.jit.trace(self.model, (x, v))))
+                for _ in range(3):
+                    self.model(x, v)
         # "binary": brake on/off at BRAKE_VALUE (models up to cnn.pt v3)
         # "regression": third output = brake amount in [0, 1] (sigmoid)
         self.brake_mode = self.meta.get("brake_mode", "binary")
