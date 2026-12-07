@@ -20,9 +20,11 @@ What is done against over-fitting to the training tracks (v1 did not generalise)
     (small zoom / rotation / vertical shift: camera height and pitch differ), blur, cut-out;
   * every track has the same weight, weight decay, dropout, and an exponential moving average
     of the weights (EMA, the saved model) which is smoother and generalises better;
-  * model selection on a track NEVER trained on (--val-scenes, default mountain_track) when its
-    data is in the dataset: we keep the epoch that drives best on an unseen track, not the one
-    that best memorises the training tracks. mini_monaco stays the final, untouched test.
+  * mountain_track (--val-scenes) is never trained on: its error is printed every epoch to follow
+    generalisation. The epoch is chosen on the training tracks' validation frames (--select-on seen):
+    choosing it on mountain_track stopped training after 2-5 epochs and the under-fitted models
+    drove badly everywhere. The final choice between models is made by DRIVING on mountain_track
+    (tools/eval_tracks.py); mini_monaco stays the final, untouched test.
 """
 
 import argparse
@@ -143,6 +145,9 @@ def main() -> int:
     ap.add_argument("--no-color", action="store_true")
     ap.add_argument("--no-strong", action="store_true", help="v1 augmentation only")
     ap.add_argument("--stride", type=int, default=1, help="keep 1 frame out of N (low-RAM machines)")
+    ap.add_argument("--select-on", choices=["seen", "unseen"], default="seen",
+                    help="epoch selection: validation frames of the training tracks (default) or the unseen track. "
+                         "Selecting on the unseen track stopped training too early (under-fitted models drove badly)")
     ap.add_argument("--select-throttle", type=float, default=0.1,
                     help="weight of the throttle error in the epoch-selection score (steering weight = 1)")
     ap.add_argument("--seed", type=int, default=0, help="data order / augmentation")
@@ -302,7 +307,7 @@ def main() -> int:
             return [float(np.mean([per[sc][q] for sc in names])) for q in range(4)]
 
         seen, unseen = mean_over(train_scenes), (mean_over(unseen_scenes) if unseen_scenes else None)
-        sel = unseen or seen
+        sel = unseen if (unseen and args.select_on == "unseen") else seen
         val = sel[0] + args.select_throttle * sel[1]      # steering error decides (generalisation)
         rec = {"epoch": ep + 1, "val_loss": round(val, 5),
                "seen_steer_rmse": round(seen[0] ** 0.5, 4), "seen_throttle_mse": round(seen[1], 5),
