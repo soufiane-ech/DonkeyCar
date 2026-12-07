@@ -5,6 +5,8 @@ preprocess() is shared by training and driving, so both always see exactly
 the same input. The model never receives cte, position or track nodes.
 """
 
+from pathlib import Path
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -137,21 +139,34 @@ def to_tensor(batch_uint8: np.ndarray) -> torch.Tensor:
     return torch.from_numpy(batch_uint8).permute(0, 3, 1, 2).float().div_(255.0)
 
 
+def _load(path: str):
+    ckpt = torch.load(path, map_location="cpu")
+    meta = ckpt.get("meta", {})
+    model = build_model(meta)
+    model.load_state_dict(ckpt["model"])
+    model.eval()
+    if meta.get("arch") == DriveNetR.arch:
+        # trace + freeze (BatchNorm folded into the convs): ~2x faster on this CPU
+        x, v = torch.zeros(1, 3, IN_H, IN_W), torch.zeros(1, 1)
+        with torch.no_grad():
+            model = torch.jit.optimize_for_inference(torch.jit.freeze(torch.jit.trace(model, (x, v))))
+            for _ in range(3):
+                model(x, v)
+    return model, meta
+
+
 class CnnDriver:
+    """path = one checkpoint, or several joined by '+' (ensemble: the steering, throttle and
+    brake outputs of the networks are averaged; brake rules come from the first one)."""
+
     def __init__(self, path: str):
-        ckpt = torch.load(path, map_location="cpu")
-        self.meta = ckpt.get("meta", {})
-        self.model = build_model(self.meta)
-        self.model.load_state_dict(ckpt["model"])
-        self.model.eval()
         torch.set_num_threads(2)
-        if self.meta.get("arch") == DriveNetR.arch:
-            # trace + freeze (BatchNorm folded into the convs): ~2x faster on this CPU
-            x, v = torch.zeros(1, 3, IN_H, IN_W), torch.zeros(1, 1)
-            with torch.no_grad():
-                self.model = torch.jit.optimize_for_inference(torch.jit.freeze(torch.jit.trace(self.model, (x, v))))
-                for _ in range(3):
-                    self.model(x, v)
+        loaded = [_load(p) for p in path.split("+")]
+        self.models = [m for m, _ in loaded]
+        self.model = self.models[0]
+        self.meta = loaded[0][1]
+        if len(loaded) > 1:
+            self.meta = dict(self.meta, ensemble=[Path(p).stem for p in path.split("+")])
         # "binary": brake on/off at BRAKE_VALUE (models up to cnn.pt v3)
         # "regression": third output = brake amount in [0, 1] (sigmoid)
         self.brake_mode = self.meta.get("brake_mode", "binary")
@@ -166,12 +181,14 @@ class CnnDriver:
     def __call__(self, tel):
         x = to_tensor(preprocess(tel.image())[None])
         v = torch.tensor([[tel.speed / SPEED_SCALE]], dtype=torch.float32)
-        steer, thr, brake_out = self.model(x, v)
-        p = float(torch.sigmoid(brake_out)[0, 0])
+        outs = [m(x, v) for m in self.models]
+        steer = sum(float(o[0][0, 0]) for o in outs) / len(outs)
+        thr = sum(float(o[1][0, 0]) for o in outs) / len(outs)
+        p = sum(float(torch.sigmoid(o[2])[0, 0]) for o in outs) / len(outs)
         if self.brake_mode == "regression":
             brake = p if p > 0.05 else 0.0
         else:
             brake = BRAKE_VALUE if p > BRAKE_THRESHOLD else 0.0
         if self.min_brake_speed is not None and tel.speed < self.min_brake_speed:
             brake = 0.0
-        return float(steer[0, 0]), 0.0 if brake else float(thr[0, 0]), brake
+        return steer, 0.0 if brake else thr, brake
