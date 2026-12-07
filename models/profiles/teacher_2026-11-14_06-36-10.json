@@ -1,0 +1,38 @@
+{
+ "settings": {
+  "lookahead": 3,
+  "k_heading": 0.0383,
+  "k_cte": 0.2,
+  "cte_sign": -1.0,
+  "speed_lookahead": 7,
+  "v_max": 5.5,
+  "v_min": 2.75,
+  "turn_full": 80.0,
+  "k_speed": 0.5,
+  "throttle_ff": 0.25,
+  "max_throttle": 1.0,
+  "brake_margin": 0.4,
+  "brake_gain": 1.0,
+  "lookahead_per_speed": 0.4
+ },
+ "profile": null,
+ "best": {
+  "ok": true,
+  "laps": [
+   16.75,
+   15.45,
+   15.45
+  ],
+  "score": 15.45,
+  "max_cte": 2.09
+ },
+ "tuned_params": [
+  "lookahead_per_speed",
+  "k_heading",
+  "k_cte",
+  "v_min",
+  "v_max",
+  "turn_full",
+  "brake_margin"
+ ]
+}

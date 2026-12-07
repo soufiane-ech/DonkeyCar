@@ -1,0 +1,33 @@
+{
+ "settings": {
+  "lookahead": 3,
+  "k_heading": 0.0383,
+  "k_cte": 0.25,
+  "cte_sign": -1.0,
+  "speed_lookahead": 7,
+  "v_max": 3.0,
+  "v_min": 1.5,
+  "turn_full": 90.0,
+  "k_speed": 0.5,
+  "throttle_ff": 0.25,
+  "max_throttle": 1.0,
+  "brake_margin": 0.2,
+  "brake_gain": 1.0,
+  "lookahead_per_speed": 0.3
+ },
+ "profile": null,
+ "best": null,
+ "tuned_params": [
+  "v_min",
+  "v_max",
+  "turn_full",
+  "lookahead",
+  "lookahead_per_speed",
+  "k_heading",
+  "brake_margin",
+  "speed_lookahead",
+  "k_cte"
+ ],
+ "scene": "sparkfun_avc",
+ "note": "not tuned (no clean lap possible: open road / obstacles): generic teacher at moderate speed"
+}

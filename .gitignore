@@ -19,3 +19,11 @@ __pycache__/
 # --- OS / editors ---
 .DS_Store
 Thumbs.db
+
+# --- Delivered models (small, needed to reproduce the report) ---
+!models/
+models/*
+!models/profiles/
+!models/cnn_multi_v1.pt
+!models/cnn_all_v3_s0.pt
+!models/cnn_fast_v1.pt

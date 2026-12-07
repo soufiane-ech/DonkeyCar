@@ -153,7 +153,7 @@ def data_table():
 def build(extra_models=()):
     models = [("cnn_multi_v1", "DriveNet, 3 pistes"), ("cnn_all_v1", "DriveNet, 5 pistes + DAgger"),
               ("ens_multi1_all1", "Ensemble des deux"), ("cnn_all_dn_strong", "DriveNet, aug. fortes*"),
-              ("cnn_all_r18_cpu", "ResNet18 ImageNet*")] + list(extra_models)
+              ("cnn_all_r18_cpu", "ResNet18 ImageNet*"), ("cnn_all_v3_s0", "DriveNet, 8 pistes")] + list(extra_models)
     s = []
     s += [Spacer(1, 0.2 * cm),
           Paragraph("Conduite autonome multi-pistes par apprentissage par imitation :<br/>"
@@ -170,7 +170,8 @@ def build(extra_models=()):
         "les modèles en conduite fermée sur dix circuits, dont deux exclus de l'entraînement : l'un sert à la "
         "sélection des modèles, l'autre de test final. Le meilleur modèle boucle sans sortie ses circuits "
         "d'entraînement avec des temps au tour 3 à 11 % supérieurs à ceux de l'autopilote et généralise à deux "
-        "circuits jamais vus, dont le circuit de test. Nous montrons en outre que l'erreur de prédiction "
+        "circuits jamais vus, dont le circuit de test ; entraîné sur huit circuits, le même réseau conduit "
+        "proprement quatre d'entre eux. Nous montrons en outre que l'erreur de prédiction "
         "hors ligne sur un circuit inconnu est un mauvais critère d'arrêt de l'entraînement, et que ni "
         "l'ajout de circuits visuellement éloignés, ni un extracteur pré-entraîné sur ImageNet, ni des "
         "augmentations fortes n'ont amélioré la généralisation dans nos conditions.", ABS),
@@ -229,15 +230,54 @@ def build(extra_models=()):
     s += fig("tracks.png", 15.5, "Image caméra de chaque circuit. Les pointillés délimitent la bande conservée "
              "par le prétraitement (lignes 80 à 215).")
     s += [Paragraph("3.3 Modèle", H2), P(
-        "L'image est recadrée (lignes 80 à 215, ce qui retire le décor et le capot) puis réduite à 64x160 ; la "
-        "même fonction est utilisée à l'entraînement et en conduite. Le réseau, DriveNet (figure 3), est une "
-        "version réduite de PilotNet [2] : cinq convolutions avec normalisation de lot, puis deux couches "
-        "denses recevant aussi la vitesse, dont dépend la décision de freiner. Les sorties sont la direction "
-        "(tanh), l'accélération (sigmoïde) et l'intensité de freinage. Avec environ un million de paramètres, "
-        "l'inférence prend 8 ms sur le processeur du poste, ce qui permet le temps réel à 20 Hz et l'usage de "
-        "plusieurs réseaux simultanément (section 5.2).")]
-    s += fig("architecture.png", 15.5, "Architecture de DriveNet. Chaque convolution est suivie d'une "
-             "normalisation de lot et d'une ReLU ; /2 indique un pas de 2.")
+        "<b>Formulation.</b> Le pilote est une fonction f(I, v) = (d, a, b) qui associe à l'image I et à la "
+        "vitesse v la direction d dans [-1, 1], l'accélération a dans [0, 1] et l'intensité de freinage b dans "
+        "[0, 1]. La décision est prise image par image, sans mémoire, à 20 Hz. Aucune information privilégiée "
+        "(position, écart à la ligne centrale) n'est fournie au réseau, ce qui le rend transposable à un véhicule "
+        "réel ne disposant que d'une caméra et d'un odomètre."),
+          P("<b>Prétraitement.</b> L'image 320x240 est recadrée entre les lignes 80 et 215 puis réduite à 160x64 "
+            "(figure 3). Le recadrage retire le ciel et le décor, propres à chaque circuit et donc source de "
+            "sur-apprentissage, ainsi que le capot du véhicule, constant et sans information. La résolution "
+            "160x64 conserve le rapport d'aspect de la bande utile et suffit à distinguer les marquages, pour un "
+            "coût de calcul compatible avec le processeur du poste. La même fonction est appelée à l'entraînement "
+            "et en conduite, ce qui exclut tout écart de prétraitement entre les deux phases.")]
+    s += fig("preprocessing.png", 15.0, "Prétraitement : image caméra, bande conservée (lignes 80 à 215) et "
+             "entrée du réseau (160x64).")
+    s += [P("<b>Architecture.</b> DriveNet (figure 4, tableau 2) reprend la structure de PilotNet [2] à "
+            "taille réduite. Trois convolutions de pas 2 réduisent progressivement la résolution (64x160 vers "
+            "8x20) en augmentant le nombre de canaux (24, 32, 48), puis deux convolutions 3x3 de pas 1 combinent "
+            "les motifs sans perdre de résolution. Chaque convolution est suivie d'une normalisation de lot, qui "
+            "stabilise l'apprentissage face aux grandes différences d'éclairage entre circuits, et d'une ReLU. La "
+            "carte finale (64x8x20) est <i>aplatie</i> plutôt que moyennée : la direction dépend de la "
+            "<i>position</i> des bords et marquages dans l'image, information qu'un regroupement global "
+            "effacerait. La vitesse normalisée (v/5) est concaténée à ce vecteur avant les couches denses, car "
+            "l'accélération et le freinage dépendent de la vitesse courante, que l'image seule ne permet pas "
+            "d'estimer. La première couche dense concentre 91 % des paramètres ; un dropout de 0,3 la régularise. "
+            "Les trois sorties ont des fonctions d'activation adaptées à leur domaine : tanh pour la direction, "
+            "sigmoïde pour l'accélération et le freinage. Le freinage est traité en régression (intensité) "
+            "plutôt qu'en classification binaire, ce qui reproduit les freinages partiels de l'enseignant.")]
+    s += fig("architecture.png", 16.0, "Architecture de DriveNet. Sous chaque bloc : dimensions de la sortie "
+             "(canaux x hauteur x largeur). Face avant d'un bloc : plan image ; profondeur : nombre de canaux. "
+             "La vitesse est concaténée au vecteur aplati ; la couche dense 100 est suivie d'un dropout de 0,3.")
+    s += table([["Couche", "Noyau / pas", "Sortie", "Paramètres"],
+                 ["Entrée (image normalisée dans [0, 1])", "–", "3 x 64 x 160", "–"],
+                 ["Conv. 1 + BN + ReLU", "5x5 / 2", "24 x 32 x 80", "1 872"],
+                 ["Conv. 2 + BN + ReLU", "5x5 / 2", "32 x 16 x 40", "19 296"],
+                 ["Conv. 3 + BN + ReLU", "3x3 / 2", "48 x 8 x 20", "13 968"],
+                 ["Conv. 4 + BN + ReLU", "3x3 / 1", "64 x 8 x 20", "27 840"],
+                 ["Conv. 5 + BN + ReLU", "3x3 / 1", "64 x 8 x 20", "37 056"],
+                 ["Aplatissement + vitesse", "–", "10 241", "–"],
+                 ["Dense + ReLU + dropout 0,3", "–", "100", "1 024 200"],
+                 ["Dense + ReLU", "–", "50", "5 050"],
+                 ["Dense (tanh / sigmoïde / sigmoïde)", "–", "3", "153"],
+                 ["<b>Total</b>", "", "", "<b>1 129 435</b>"]],
+                [6.2, 2.4, 3.0, 2.6], "Détail des couches de DriveNet.", center_from=1)
+    s += [P("<b>Coût d'inférence.</b> Avec 1,13 million de paramètres, une décision prend 8 ms sur le "
+            "processeur du poste (16 ms lorsque le simulateur le sollicite), soit une large marge par rapport à "
+            "la période de 50 ms ; cette marge permet de faire conduire plusieurs réseaux simultanément "
+            "(section 5.2). La variante pré-entraînée évaluée en section 5 remplace les convolutions par les "
+            "couches d'un ResNet18 [6] appris sur ImageNet jusqu'au deuxième étage (128 x 8 x 20), avec "
+            "standardisation de chaque image ; elle coûte 15 ms par image après compilation TorchScript.")]
     s += [Paragraph("3.4 Entraînement", H2), P(
         "La fonction de coût est l'erreur quadratique sur la direction, plus 0,5 fois celle sur l'accélération "
         "et 0,1 fois celle sur le freinage, pondérée car les images de freinage sont rares. Les circuits sont "
@@ -279,14 +319,25 @@ def build(extra_models=()):
     s += [P("DriveNet entraîné sur trois circuits obtient le meilleur compromis. Il ne sort jamais de ses trois "
             "circuits d'entraînement et <b>généralise à deux circuits jamais vus</b> : warren (6 tours propres, "
             "3 sorties) et le circuit de test mini_monaco (4 tours propres, 1 sortie). Ses temps au tour sont "
-            "proches de ceux de l'enseignant (tableau 3). Le modèle entraîné sur cinq circuits réussit warehouse "
+            "proches de ceux de l'enseignant (tableau 4). Le modèle entraîné sur cinq circuits réussit warehouse "
             "et warren mais perd circuit_launch et se dégrade sur mini_monaco : à capacité et durée "
             "d'entraînement égales, l'ajout de circuits visuellement éloignés a dilué l'apprentissage plutôt que "
-            "de l'enrichir. Les variantes (*) échouent presque partout ; la section 5.3 en donne la cause.")]
-    s += table(speed_table(models[:2], ["roboracingleague_1", "circuit_launch", "generated_track", "warehouse",
-                                       "warren", "mini_monaco"]),
-               [4.0, 3.6, 3.6, 3.6],
-               "Meilleur tour propre (vitesse moyenne en m/s) de l'enseignant et des deux meilleurs modèles.")
+            "de l'enrichir. Les variantes (*) échouent presque partout ; la section 5.3 en donne la cause."),
+          P("Ces constats ont guidé le dernier modèle, <b>DriveNet entraîné sur les huit circuits</b> sur GPU "
+            "(25 époques, augmentations de base, époque retenue sur la validation des circuits d'entraînement). "
+            "C'est le premier modèle qui conduit proprement quatre circuits à la fois : aucune sortie "
+            "sur roboracingleague_1, circuit_launch et warren, une seule sur warehouse (que cnn_multi_v1 ne "
+            "franchit pas) ; il boucle aussi 6 tours sur generated_track, avec 4 sorties, avec des temps au tour proches de l'enseignant (tableau 4). La capacité et la durée "
+            "d'entraînement supplémentaires ont donc supprimé la dilution observée avec cnn_all_v1. Il échoue "
+            "en revanche sur mountain_track comme tous les autres modèles (section 5.4). Faute de temps, son "
+            "évaluation n'a pas été menée sur waveshare, sparkfun_avc, generated_road ni sur le circuit de test : "
+            "<b>cnn_multi_v1 reste le seul modèle validé sur le circuit de test</b> et constitue notre pilote "
+            "de référence ; DriveNet 8 pistes est le meilleur pilote sur les circuits connus.")]
+    s += table(speed_table([models[0], models[1], models[5]],
+                           ["roboracingleague_1", "circuit_launch", "generated_track", "warehouse", "warren",
+                            "mini_monaco"]),
+               [3.6, 3.2, 3.2, 3.2, 3.2],
+               "Meilleur tour propre (vitesse moyenne en m/s) de l'enseignant et des trois meilleurs modèles.")
 
     s += [Paragraph("5.2 Fusion de modèles", H2), P(
         "Nous avons évalué deux formes de fusion. L'<i>ensemble</i> [7] fait conduire plusieurs réseaux "
@@ -300,12 +351,12 @@ def build(extra_models=()):
 
     s += [Paragraph("5.3 Critère d'arrêt et généralisation", H2), P(
         "Pour viser la généralisation, nous avons suivi pendant l'entraînement l'erreur de direction sur "
-        "mountain_track. Le phénomène est le même pour les deux architectures (figure 4) : l'erreur sur les "
+        "mountain_track. Le phénomène est le même pour les deux architectures (figure 5) : l'erreur sur les "
         "circuits d'entraînement décroît à chaque époque, tandis que l'erreur sur le circuit inconnu atteint son "
         "minimum très tôt (époques 2 à 5) puis remonte. Arrêter l'entraînement à ce minimum semblait donc "
         "naturel. Les modèles ainsi obtenus sont pourtant <b>sous-entraînés</b> (RMSE de direction de 0,19 à "
         "0,25 sur la validation des circuits d'entraînement, contre 0,09 pour cnn_all_v1) et conduisent mal sur "
-        "tous les circuits, y compris le circuit inconnu (tableau 2 : aucun tour propre sur mini_monaco). Une "
+        "tous les circuits, y compris le circuit inconnu (tableau 3 : aucun tour propre sur mini_monaco). Une "
         "erreur image par image faible ne garantit pas une conduite stable : en boucle fermée, une petite erreur "
         "systématique déplace la voiture vers des états absents des données et s'amplifie, conformément à [3, 4]. "
         "Nous retenons donc l'époque sur la validation des circuits d'entraînement et comparons les modèles "
@@ -316,7 +367,7 @@ def build(extra_models=()):
 
     s += [Paragraph("5.4 Analyse de l'échec sur mountain_track", H2), P(
         "Aucun modèle ne franchit le premier virage à droite de mountain_track, y compris avec une accélération "
-        "réduite de 35 % (19 sorties contre 24). La figure 5 montre la cause : la route comporte deux voies "
+        "réduite de 35 % (19 sorties contre 24). La figure 6 montre la cause : la route comporte deux voies "
         "séparées par un marquage central, et le réseau, entraîné sur des pistes délimitées par leurs bords, ne "
         "braque pas assez et dérive vers la voie de gauche jusqu'au rail de sécurité ; un reflet du soleil sur la "
         "chaussée masque de plus le marquage. Aucun circuit d'entraînement ne présente cette géométrie, "
@@ -346,11 +397,13 @@ def build(extra_models=()):
         "GPU : collecte avec un enseignant et DAgger sur le poste, entraînement sur Kaggle, évaluation en boucle "
         "fermée sur dix circuits avec séparation stricte entre entraînement, validation et test. Le pilote "
         "retenu (DriveNet, 8 ms par image) boucle sans sortie ses circuits d'entraînement avec des temps proches "
-        "de l'enseignant et généralise à deux circuits non vus, dont le circuit de test. Nos expériences montrent "
+        "de l'enseignant et généralise à deux circuits non vus, dont le circuit de test ; entraîné sur GPU sur "
+        "huit circuits, le même réseau conduit proprement quatre circuits à la fois. Nos expériences montrent "
         "que la généralisation doit être mesurée en conduite et non par l'erreur hors ligne, et qu'elle dépend "
         "avant tout de la couverture des situations par les données d'entraînement. Les prolongements naturels "
         "sont des données ciblées sur les géométries manquantes (route à deux voies), de nouveaux rounds de "
-        "DAgger, et l'évaluation en conduite des variantes pré-entraînées avec le critère d'arrêt corrigé.")]
+        "DAgger, et l'évaluation complète (circuit de test compris) du modèle huit circuits et des variantes "
+        "pré-entraînées avec le critère d'arrêt corrigé.")]
 
     s += [Paragraph("Références", H1)]
     refs = [

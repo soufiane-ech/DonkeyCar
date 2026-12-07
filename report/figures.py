@@ -66,20 +66,94 @@ def pipeline():
     fig.savefig(FIG / "pipeline.png")
 
 
+def _block3d(ax, x, yc, w, h, d, fc):
+    """Feature map drawn as a cuboid: front face = image plane (w ~ width, h ~ height),
+    depth (receding up-right) = number of channels."""
+    dx, dy = d * 0.6, d * 0.45
+    y = yc - h / 2
+    front = plt.Polygon([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], fc=fc, ec="black", lw=0.6)
+    top = plt.Polygon([(x, y + h), (x + w, y + h), (x + w + dx, y + h + dy), (x + dx, y + h + dy)],
+                      fc="#f2f2f2", ec="black", lw=0.6)
+    side = plt.Polygon([(x + w, y), (x + w + dx, y + dy), (x + w + dx, y + h + dy), (x + w, y + h)],
+                       fc="#bdbdbd", ec="black", lw=0.6)
+    for p in (top, side, front):
+        ax.add_patch(p)
+    return x + w + dx, y + h + dy, y
+
+
 def architecture():
-    fig, ax = plt.subplots(figsize=(7.2, 1.7))
-    ax.set_xlim(0, 10.4), ax.set_ylim(0, 2), ax.axis("off")
-    items = [("Image\n3x64x160", GREY, 0.95), ("Conv 5x5\n/2, 24", BLUE, 0.82), ("Conv 5x5\n/2, 32", BLUE, 0.82),
-             ("Conv 3x3\n/2, 48", BLUE, 0.82), ("Conv 3x3\n64", BLUE, 0.82), ("Conv 3x3\n64", BLUE, 0.82),
-             ("Aplatir\n+ vitesse", GREY, 0.9), ("FC 100\nDropout", GREEN, 0.82), ("FC 50", GREEN, 0.7),
-             ("direction\naccél.\nfrein", ORANGE, 0.9)]
-    x = 0.05
-    for i, (t, c, w) in enumerate(items):
-        box(ax, x, 0.55, w, 0.9, t, c, fs=6.5)
-        if i:
-            arrow(ax, (x - 0.2, 1.0), (x, 1.0))
-        x += w + 0.2
+    fig, ax = plt.subplots(figsize=(7.4, 2.7))
+    ax.set_xlim(-0.3, 31.0), ax.set_ylim(-2.2, 3.0), ax.axis("off")
+    yc = 0.25
+    maps = [("entrée", "3x64x160", 3, 64, 160, "#ffffff"),
+            ("conv 5x5|pas 2", "24x32x80", 24, 32, 80, "#e6e6e6"),
+            ("conv 5x5|pas 2", "32x16x40", 32, 16, 40, "#e6e6e6"),
+            ("conv 3x3|pas 2", "48x8x20", 48, 8, 20, "#e6e6e6"),
+            ("conv 3x3|pas 1", "64x8x20", 64, 8, 20, "#e6e6e6"),
+            ("conv 3x3|pas 1", "64x8x20", 64, 8, 20, "#e6e6e6")]
+    x, prev_right = 0.0, None
+    for lab, size, c, h, w, fc in maps:
+        bw, bh, bd = 0.25 * np.sqrt(w), 0.25 * np.sqrt(h), 0.25 + 0.018 * c
+        if prev_right is not None:
+            arrow(ax, (prev_right + 0.05, yc), (x - 0.05, yc))
+        right, top, bottom = _block3d(ax, x, yc, bw, bh, bd, fc)
+        cx = (x + right) / 2
+        ax.text(cx, 2.05, lab.replace("|", "\n"), ha="center", va="bottom", fontsize=6.5)
+        ax.text(cx, -1.45, size, ha="center", va="top", fontsize=6.5)
+        prev_right, x = right, right + 0.75
+    ax.text(5.0, -2.05, "chaque convolution : normalisation de lot + ReLU", ha="left", va="top",
+            fontsize=6.3, style="italic")
+    fx = x + 0.6
+    ax.add_patch(plt.Rectangle((fx, yc - 1.1), 0.22, 2.2, fc="#f2f2f2", ec="black", lw=0.6))
+    ax.add_patch(plt.Rectangle((fx, yc - 1.1), 0.22, 0.18, fc="black", ec="black", lw=0.6))
+    arrow(ax, (prev_right + 0.05, yc), (fx - 0.05, yc))
+    ax.text(fx + 0.11, 2.05, "aplatir\n+ vitesse", ha="center", va="bottom", fontsize=6.5)
+    ax.text(fx + 0.11, -1.45, "10 241", ha="center", va="top", fontsize=6.5)
+    ax.annotate("v / 5", xy=(fx + 0.24, yc - 1.0), xytext=(fx + 0.7, yc - 1.15), fontsize=6.5, va="center",
+                arrowprops=dict(arrowstyle="-|>", lw=0.7, color="black"))
+    d1 = fx + 2.9
+    ax.add_patch(plt.Rectangle((d1, yc - 0.75), 0.22, 1.5, fc="#cfcfcf", ec="black", lw=0.6))
+    arrow(ax, (fx + 0.3, yc), (d1 - 0.05, yc))
+    ax.text(d1 + 0.11, 2.05, "dense 100\nReLU", ha="center", va="bottom", fontsize=6.5)
+    ax.text(d1 + 0.11, -1.45, "100", ha="center", va="top", fontsize=6.5)
+    d2 = d1 + 3.4
+    ax.add_patch(plt.Rectangle((d2, yc - 0.45), 0.22, 0.9, fc="#cfcfcf", ec="black", lw=0.6))
+    arrow(ax, (d1 + 0.3, yc), (d2 - 0.05, yc))
+    ax.text(d2 + 0.11, 2.05, "dense 50\nReLU", ha="center", va="bottom", fontsize=6.5)
+    ax.text(d2 + 0.11, -1.45, "50", ha="center", va="top", fontsize=6.5)
+    ox = d2 + 1.6
+    heads = ["direction d (tanh)", "accélération a (sigmoïde)", "frein b (sigmoïde)"]
+    for k, name in enumerate(heads):
+        yy = yc + 0.85 - k * 0.85
+        ax.add_patch(plt.Rectangle((ox, yy - 0.25), 7.2, 0.5, fc="white", ec="black", lw=0.6))
+        ax.text(ox + 3.6, yy, name, ha="center", va="center", fontsize=6.3)
+        ax.add_patch(FancyArrowPatch((d2 + 0.3, yc), (ox - 0.05, yy), arrowstyle="-|>", mutation_scale=8,
+                                     lw=0.7, color="black"))
+    ax.text(ox + 3.6, 2.05, "dense 3", ha="center", va="bottom", fontsize=6.5)
+    ax.text(ox + 3.6, -1.45, "3 commandes", ha="center", va="top", fontsize=6.5)
+    ax.set_xlim(-0.3, ox + 7.4)
     fig.savefig(FIG / "architecture.png")
+
+
+def preprocessing():
+    """Raw 320x240 frame -> crop rows 80-215 -> 64x160 network input."""
+    raw = ROOT / "data" / "raw"
+    sess = sorted(p for p in raw.glob("*_generated_track_*") if (p / "images").is_dir())
+    files = sorted((sess[0] / "images").glob("*.png"))
+    img = Image.open(files[min(len(files) - 1, 600)]).convert("RGB")
+    crop = img.crop((0, 80, 320, 215))
+    small = crop.resize((160, 64), Image.BILINEAR)
+    fig, axes = plt.subplots(1, 3, figsize=(7.2, 1.75), gridspec_kw={"width_ratios": [320, 320, 160 * 1.6]})
+    axes[0].imshow(img)
+    axes[0].add_patch(plt.Rectangle((0, 80), 319, 135, fill=False, ec="white", lw=1.2, ls="--"))
+    axes[0].set_title("caméra 320x240", fontsize=7.5)
+    axes[1].imshow(crop)
+    axes[1].set_title("recadrage lignes 80-215 (320x135)", fontsize=7.5)
+    axes[2].imshow(small)
+    axes[2].set_title("entrée du réseau 160x64", fontsize=7.5)
+    for a in axes:
+        a.set_xticks([]), a.set_yticks([])
+    fig.savefig(FIG / "preprocessing.png")
 
 
 def tracks(snap_dir: Path):
@@ -172,6 +246,7 @@ if __name__ == "__main__":
     snap = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "report" / "snap"
     pipeline()
     architecture()
+    preprocessing()
     tracks(snap)
     mountain(snap)
     curves({"DriveNet, augmentations fortes": EXP / "kaggle" / "cnn-all-dn-strong_train.json",

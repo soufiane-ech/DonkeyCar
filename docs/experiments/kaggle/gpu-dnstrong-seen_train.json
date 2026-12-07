@@ -1,0 +1,542 @@
+{
+ "train": 110032,
+ "val": 22168,
+ "scenes": [
+  "circuit_launch",
+  "generated_road",
+  "generated_track",
+  "mountain_track",
+  "roboracingleague_1",
+  "sparkfun_avc",
+  "warehouse",
+  "warren",
+  "waveshare"
+ ],
+ "history": [
+  {
+   "epoch": 1,
+   "val_loss": 0.22052,
+   "seen_steer_rmse": 0.461,
+   "seen_throttle_mse": 0.07981,
+   "unseen_steer_rmse": 0.3012,
+   "unseen_throttle_mse": 0.06739,
+   "val_brake_acc": 0.9251,
+   "seconds": 17.8,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.5213,
+    "generated_road": 0.2233,
+    "generated_track": 0.5222,
+    "mountain_track": 0.3012,
+    "roboracingleague_1": 0.653,
+    "sparkfun_avc": 0.2472,
+    "warehouse": 0.4072,
+    "warren": 0.2723,
+    "waveshare": 0.6153
+   }
+  },
+  {
+   "epoch": 2,
+   "val_loss": 0.20879,
+   "seen_steer_rmse": 0.4482,
+   "seen_throttle_mse": 0.07885,
+   "unseen_steer_rmse": 0.3248,
+   "unseen_throttle_mse": 0.06676,
+   "val_brake_acc": 0.9251,
+   "seconds": 13.8,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.5417,
+    "generated_road": 0.2056,
+    "generated_track": 0.5585,
+    "mountain_track": 0.3248,
+    "roboracingleague_1": 0.6185,
+    "sparkfun_avc": 0.2424,
+    "warehouse": 0.4777,
+    "warren": 0.2997,
+    "waveshare": 0.4477
+   }
+  },
+  {
+   "epoch": 3,
+   "val_loss": 0.17385,
+   "seen_steer_rmse": 0.4082,
+   "seen_throttle_mse": 0.07225,
+   "unseen_steer_rmse": 0.2827,
+   "unseen_throttle_mse": 0.07556,
+   "val_brake_acc": 0.9251,
+   "seconds": 14.0,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.4858,
+    "generated_road": 0.1971,
+    "generated_track": 0.4747,
+    "mountain_track": 0.2827,
+    "roboracingleague_1": 0.5399,
+    "sparkfun_avc": 0.2391,
+    "warehouse": 0.4265,
+    "warren": 0.2423,
+    "waveshare": 0.4935
+   }
+  },
+  {
+   "epoch": 4,
+   "val_loss": 0.10334,
+   "seen_steer_rmse": 0.3109,
+   "seen_throttle_mse": 0.06684,
+   "unseen_steer_rmse": 0.2645,
+   "unseen_throttle_mse": 0.0874,
+   "val_brake_acc": 0.9251,
+   "seconds": 14.2,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.312,
+    "generated_road": 0.1896,
+    "generated_track": 0.3288,
+    "mountain_track": 0.2645,
+    "roboracingleague_1": 0.3186,
+    "sparkfun_avc": 0.2606,
+    "warehouse": 0.3433,
+    "warren": 0.18,
+    "waveshare": 0.4606
+   }
+  },
+  {
+   "epoch": 5,
+   "val_loss": 0.06646,
+   "seen_steer_rmse": 0.2458,
+   "seen_throttle_mse": 0.06024,
+   "unseen_steer_rmse": 0.2569,
+   "unseen_throttle_mse": 0.09269,
+   "val_brake_acc": 0.9254,
+   "seconds": 14.4,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.2366,
+    "generated_road": 0.1637,
+    "generated_track": 0.2728,
+    "mountain_track": 0.2569,
+    "roboracingleague_1": 0.2332,
+    "sparkfun_avc": 0.245,
+    "warehouse": 0.3338,
+    "warren": 0.1458,
+    "waveshare": 0.2814
+   }
+  },
+  {
+   "epoch": 6,
+   "val_loss": 0.05388,
+   "seen_steer_rmse": 0.2209,
+   "seen_throttle_mse": 0.05077,
+   "unseen_steer_rmse": 0.2475,
+   "unseen_throttle_mse": 0.09873,
+   "val_brake_acc": 0.9323,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.2272,
+    "generated_road": 0.1363,
+    "generated_track": 0.2449,
+    "mountain_track": 0.2475,
+    "roboracingleague_1": 0.2153,
+    "sparkfun_avc": 0.2302,
+    "warehouse": 0.3044,
+    "warren": 0.1398,
+    "waveshare": 0.2208
+   }
+  },
+  {
+   "epoch": 7,
+   "val_loss": 0.04333,
+   "seen_steer_rmse": 0.1985,
+   "seen_throttle_mse": 0.03924,
+   "unseen_steer_rmse": 0.2356,
+   "unseen_throttle_mse": 0.09798,
+   "val_brake_acc": 0.9347,
+   "seconds": 14.9,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.2091,
+    "generated_road": 0.1158,
+    "generated_track": 0.2077,
+    "mountain_track": 0.2356,
+    "roboracingleague_1": 0.177,
+    "sparkfun_avc": 0.2282,
+    "warehouse": 0.2658,
+    "warren": 0.1117,
+    "waveshare": 0.2202
+   }
+  },
+  {
+   "epoch": 8,
+   "val_loss": 0.02889,
+   "seen_steer_rmse": 0.1604,
+   "seen_throttle_mse": 0.03156,
+   "unseen_steer_rmse": 0.2,
+   "unseen_throttle_mse": 0.075,
+   "val_brake_acc": 0.9387,
+   "seconds": 14.8,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1609,
+    "generated_road": 0.1031,
+    "generated_track": 0.1767,
+    "mountain_track": 0.2,
+    "roboracingleague_1": 0.1497,
+    "sparkfun_avc": 0.2256,
+    "warehouse": 0.14,
+    "warren": 0.1056,
+    "waveshare": 0.1846
+   }
+  },
+  {
+   "epoch": 9,
+   "val_loss": 0.02429,
+   "seen_steer_rmse": 0.147,
+   "seen_throttle_mse": 0.02679,
+   "unseen_steer_rmse": 0.2195,
+   "unseen_throttle_mse": 0.07541,
+   "val_brake_acc": 0.9406,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1544,
+    "generated_road": 0.0817,
+    "generated_track": 0.1579,
+    "mountain_track": 0.2195,
+    "roboracingleague_1": 0.142,
+    "sparkfun_avc": 0.2135,
+    "warehouse": 0.0988,
+    "warren": 0.0971,
+    "waveshare": 0.1802
+   }
+  },
+  {
+   "epoch": 10,
+   "val_loss": 0.02252,
+   "seen_steer_rmse": 0.1425,
+   "seen_throttle_mse": 0.02214,
+   "unseen_steer_rmse": 0.2393,
+   "unseen_throttle_mse": 0.06229,
+   "val_brake_acc": 0.9431,
+   "seconds": 14.6,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1467,
+    "generated_road": 0.0803,
+    "generated_track": 0.1522,
+    "mountain_track": 0.2393,
+    "roboracingleague_1": 0.1385,
+    "sparkfun_avc": 0.2072,
+    "warehouse": 0.0893,
+    "warren": 0.1,
+    "waveshare": 0.1768
+   }
+  },
+  {
+   "epoch": 11,
+   "val_loss": 0.02102,
+   "seen_steer_rmse": 0.138,
+   "seen_throttle_mse": 0.01964,
+   "unseen_steer_rmse": 0.2085,
+   "unseen_throttle_mse": 0.07096,
+   "val_brake_acc": 0.9426,
+   "seconds": 14.6,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1413,
+    "generated_road": 0.0806,
+    "generated_track": 0.1439,
+    "mountain_track": 0.2085,
+    "roboracingleague_1": 0.1383,
+    "sparkfun_avc": 0.2018,
+    "warehouse": 0.0912,
+    "warren": 0.0919,
+    "waveshare": 0.1693
+   }
+  },
+  {
+   "epoch": 12,
+   "val_loss": 0.0194,
+   "seen_steer_rmse": 0.1335,
+   "seen_throttle_mse": 0.01585,
+   "unseen_steer_rmse": 0.211,
+   "unseen_throttle_mse": 0.08737,
+   "val_brake_acc": 0.9419,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1324,
+    "generated_road": 0.0756,
+    "generated_track": 0.1455,
+    "mountain_track": 0.211,
+    "roboracingleague_1": 0.1317,
+    "sparkfun_avc": 0.1967,
+    "warehouse": 0.0933,
+    "warren": 0.0786,
+    "waveshare": 0.1649
+   }
+  },
+  {
+   "epoch": 13,
+   "val_loss": 0.01832,
+   "seen_steer_rmse": 0.1298,
+   "seen_throttle_mse": 0.01478,
+   "unseen_steer_rmse": 0.2777,
+   "unseen_throttle_mse": 0.05857,
+   "val_brake_acc": 0.9428,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1348,
+    "generated_road": 0.0685,
+    "generated_track": 0.1357,
+    "mountain_track": 0.2777,
+    "roboracingleague_1": 0.1325,
+    "sparkfun_avc": 0.1883,
+    "warehouse": 0.0847,
+    "warren": 0.0824,
+    "waveshare": 0.1626
+   }
+  },
+  {
+   "epoch": 14,
+   "val_loss": 0.01649,
+   "seen_steer_rmse": 0.1236,
+   "seen_throttle_mse": 0.01203,
+   "unseen_steer_rmse": 0.2805,
+   "unseen_throttle_mse": 0.05785,
+   "val_brake_acc": 0.9429,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1263,
+    "generated_road": 0.0607,
+    "generated_track": 0.1215,
+    "mountain_track": 0.2805,
+    "roboracingleague_1": 0.1311,
+    "sparkfun_avc": 0.1843,
+    "warehouse": 0.0796,
+    "warren": 0.0727,
+    "waveshare": 0.1585
+   }
+  },
+  {
+   "epoch": 15,
+   "val_loss": 0.01666,
+   "seen_steer_rmse": 0.1247,
+   "seen_throttle_mse": 0.01117,
+   "unseen_steer_rmse": 0.2402,
+   "unseen_throttle_mse": 0.06937,
+   "val_brake_acc": 0.9428,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1282,
+    "generated_road": 0.0592,
+    "generated_track": 0.1255,
+    "mountain_track": 0.2402,
+    "roboracingleague_1": 0.1279,
+    "sparkfun_avc": 0.1865,
+    "warehouse": 0.0849,
+    "warren": 0.0775,
+    "waveshare": 0.1558
+   }
+  },
+  {
+   "epoch": 16,
+   "val_loss": 0.01575,
+   "seen_steer_rmse": 0.1207,
+   "seen_throttle_mse": 0.01186,
+   "unseen_steer_rmse": 0.2435,
+   "unseen_throttle_mse": 0.06755,
+   "val_brake_acc": 0.9421,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1237,
+    "generated_road": 0.0582,
+    "generated_track": 0.1232,
+    "mountain_track": 0.2435,
+    "roboracingleague_1": 0.1248,
+    "sparkfun_avc": 0.1808,
+    "warehouse": 0.0828,
+    "warren": 0.0708,
+    "waveshare": 0.15
+   }
+  },
+  {
+   "epoch": 17,
+   "val_loss": 0.01541,
+   "seen_steer_rmse": 0.1197,
+   "seen_throttle_mse": 0.01096,
+   "unseen_steer_rmse": 0.2475,
+   "unseen_throttle_mse": 0.06923,
+   "val_brake_acc": 0.9421,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1211,
+    "generated_road": 0.0555,
+    "generated_track": 0.1213,
+    "mountain_track": 0.2475,
+    "roboracingleague_1": 0.1221,
+    "sparkfun_avc": 0.1831,
+    "warehouse": 0.0822,
+    "warren": 0.0694,
+    "waveshare": 0.1485
+   }
+  },
+  {
+   "epoch": 18,
+   "val_loss": 0.01466,
+   "seen_steer_rmse": 0.1168,
+   "seen_throttle_mse": 0.01005,
+   "unseen_steer_rmse": 0.2624,
+   "unseen_throttle_mse": 0.07046,
+   "val_brake_acc": 0.9424,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1178,
+    "generated_road": 0.0527,
+    "generated_track": 0.1199,
+    "mountain_track": 0.2624,
+    "roboracingleague_1": 0.1213,
+    "sparkfun_avc": 0.1787,
+    "warehouse": 0.0797,
+    "warren": 0.0671,
+    "waveshare": 0.1438
+   }
+  },
+  {
+   "epoch": 19,
+   "val_loss": 0.0141,
+   "seen_steer_rmse": 0.1146,
+   "seen_throttle_mse": 0.00981,
+   "unseen_steer_rmse": 0.2529,
+   "unseen_throttle_mse": 0.07616,
+   "val_brake_acc": 0.9429,
+   "seconds": 14.6,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1141,
+    "generated_road": 0.0531,
+    "generated_track": 0.1166,
+    "mountain_track": 0.2529,
+    "roboracingleague_1": 0.1198,
+    "sparkfun_avc": 0.1756,
+    "warehouse": 0.0816,
+    "warren": 0.064,
+    "waveshare": 0.1399
+   }
+  },
+  {
+   "epoch": 20,
+   "val_loss": 0.01368,
+   "seen_steer_rmse": 0.1128,
+   "seen_throttle_mse": 0.00953,
+   "unseen_steer_rmse": 0.2533,
+   "unseen_throttle_mse": 0.07296,
+   "val_brake_acc": 0.9427,
+   "seconds": 14.6,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.113,
+    "generated_road": 0.0576,
+    "generated_track": 0.1145,
+    "mountain_track": 0.2533,
+    "roboracingleague_1": 0.1193,
+    "sparkfun_avc": 0.1706,
+    "warehouse": 0.0801,
+    "warren": 0.0636,
+    "waveshare": 0.1371
+   }
+  },
+  {
+   "epoch": 21,
+   "val_loss": 0.01354,
+   "seen_steer_rmse": 0.1123,
+   "seen_throttle_mse": 0.00919,
+   "unseen_steer_rmse": 0.2562,
+   "unseen_throttle_mse": 0.07705,
+   "val_brake_acc": 0.9431,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1133,
+    "generated_road": 0.0562,
+    "generated_track": 0.1149,
+    "mountain_track": 0.2562,
+    "roboracingleague_1": 0.1182,
+    "sparkfun_avc": 0.1706,
+    "warehouse": 0.0801,
+    "warren": 0.0629,
+    "waveshare": 0.1353
+   }
+  },
+  {
+   "epoch": 22,
+   "val_loss": 0.0136,
+   "seen_steer_rmse": 0.1125,
+   "seen_throttle_mse": 0.00934,
+   "unseen_steer_rmse": 0.2591,
+   "unseen_throttle_mse": 0.08038,
+   "val_brake_acc": 0.9426,
+   "seconds": 14.6,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1139,
+    "generated_road": 0.0545,
+    "generated_track": 0.1137,
+    "mountain_track": 0.2591,
+    "roboracingleague_1": 0.1183,
+    "sparkfun_avc": 0.1738,
+    "warehouse": 0.0791,
+    "warren": 0.0608,
+    "waveshare": 0.1352
+   }
+  },
+  {
+   "epoch": 23,
+   "val_loss": 0.01325,
+   "seen_steer_rmse": 0.1111,
+   "seen_throttle_mse": 0.00905,
+   "unseen_steer_rmse": 0.2573,
+   "unseen_throttle_mse": 0.08088,
+   "val_brake_acc": 0.943,
+   "seconds": 14.6,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1125,
+    "generated_road": 0.0534,
+    "generated_track": 0.1121,
+    "mountain_track": 0.2573,
+    "roboracingleague_1": 0.1182,
+    "sparkfun_avc": 0.1712,
+    "warehouse": 0.0783,
+    "warren": 0.0606,
+    "waveshare": 0.1328
+   }
+  },
+  {
+   "epoch": 24,
+   "val_loss": 0.01317,
+   "seen_steer_rmse": 0.1108,
+   "seen_throttle_mse": 0.00894,
+   "unseen_steer_rmse": 0.2592,
+   "unseen_throttle_mse": 0.07982,
+   "val_brake_acc": 0.943,
+   "seconds": 14.6,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1122,
+    "generated_road": 0.0526,
+    "generated_track": 0.1121,
+    "mountain_track": 0.2592,
+    "roboracingleague_1": 0.1181,
+    "sparkfun_avc": 0.1702,
+    "warehouse": 0.0784,
+    "warren": 0.0614,
+    "waveshare": 0.132
+   }
+  },
+  {
+   "epoch": 25,
+   "val_loss": 0.01324,
+   "seen_steer_rmse": 0.1111,
+   "seen_throttle_mse": 0.009,
+   "unseen_steer_rmse": 0.2652,
+   "unseen_throttle_mse": 0.07816,
+   "val_brake_acc": 0.9429,
+   "seconds": 14.7,
+   "steer_rmse_per_scene": {
+    "circuit_launch": 0.1125,
+    "generated_road": 0.0531,
+    "generated_track": 0.1122,
+    "mountain_track": 0.2652,
+    "roboracingleague_1": 0.1185,
+    "sparkfun_avc": 0.1711,
+    "warehouse": 0.0779,
+    "warren": 0.0627,
+    "waveshare": 0.1317
+   }
+  }
+ ]
+}
