@@ -142,9 +142,10 @@ def main() -> int:
     ap.add_argument("--no-flip", action="store_true")
     ap.add_argument("--no-color", action="store_true")
     ap.add_argument("--no-strong", action="store_true", help="v1 augmentation only")
-    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seed", type=int, default=0, help="data order / augmentation")
+    ap.add_argument("--init-seed", type=int, default=0,
+                    help="initial weights of the head: keep it equal across runs that will be averaged (soup)")
     args = ap.parse_args()
-    torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print("device:", dev, torch.cuda.get_device_name(0) if dev.type == "cuda" else "")
@@ -196,6 +197,7 @@ def main() -> int:
     del X
 
     # ------------------------------------------------------------------ model
+    torch.manual_seed(args.init_seed)            # same starting point for every run of a soup
     if args.arch == "r18l2":
         model = DriveNetR()
         if not args.init and not args.no_pretrained:
@@ -209,6 +211,7 @@ def main() -> int:
         model.load_state_dict(kept, strict=False)
         print(f"initialized {len(kept)}/{len(own)} tensors from {args.init}")
     model.to(dev)
+    torch.manual_seed(args.seed)
     print(f"network {args.arch}: {sum(p.numel() for p in model.parameters()) / 1e6:.2f} M parameters")
     bb = [p for n, p in model.named_parameters() if n.startswith("backbone.")]
     rest = [p for n, p in model.named_parameters() if not n.startswith("backbone.")]

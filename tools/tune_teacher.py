@@ -48,13 +48,13 @@ def evaluate(client, nodes, s: AutopilotSettings, flying_laps: int, cte_max: flo
     # time on this PC), plus a generous wall-clock safety limit
     t_start, sim_t0 = time.perf_counter(), None
     while len(laps) < 1 + flying_laps:
-        if time.perf_counter() - t_start > 150 * (1 + flying_laps):
+        if time.perf_counter() - t_start > 300 * (1 + flying_laps):
             return {"ok": False, "reason": "timeout (wall clock)", "laps": laps}
         tel = client.get_frame(timeout=1.0)
         if tel is None:
             continue
         sim_t0 = tel.sim_time if sim_t0 is None else sim_t0
-        if tel.sim_time - sim_t0 > 40 * (1 + flying_laps):
+        if tel.sim_time - sim_t0 > 90 * (1 + flying_laps):     # long tracks: ~50 s laps when slow
             return {"ok": False, "reason": "timeout", "laps": laps}
         if lap_start is None:
             if tel.hit != "none":                            # stale value right after reset
