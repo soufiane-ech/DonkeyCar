@@ -18,17 +18,18 @@ ROOT = Path(__file__).resolve().parent.parent
 FIG = ROOT / "report" / "fig"
 FIG.mkdir(parents=True, exist_ok=True)
 EXP = ROOT / "docs" / "experiments"
-plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False,
-                     "figure.dpi": 200, "savefig.bbox": "tight"})
-BLUE, ORANGE, GREEN, GREY, RED = "#2f6db3", "#e08a2c", "#3a9a5b", "#8a8a8a", "#c0392b"
+plt.rcParams.update({"font.size": 9, "font.family": "serif", "axes.spines.top": False,
+                     "axes.spines.right": False, "figure.dpi": 220, "savefig.bbox": "tight"})
+# paper style: grey levels only (box fills); text and lines in black
+BLUE, ORANGE, GREEN, GREY, RED = "#ffffff", "#e6e6e6", "#cfcfcf", "#f2f2f2", "#000000"
 TRAIN = ["roboracingleague_1", "circuit_launch", "generated_track", "warehouse", "warren",
          "waveshare", "sparkfun_avc", "generated_road"]
 
 
 def box(ax, x, y, w, h, text, color, fs=8):
-    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.04",
-                                fc=color, ec="none", alpha=0.9))
-    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, color="white", wrap=True)
+    fill = "#ffffff" if color == RED else color
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="square,pad=0.0", fc=fill, ec="black", lw=0.8))
+    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, color="black")
 
 
 def arrow(ax, a, b, text=None):
@@ -78,8 +79,6 @@ def architecture():
         if i:
             arrow(ax, (x - 0.2, 1.0), (x, 1.0))
         x += w + 0.2
-    ax.text(5.2, 0.15, "Chaque convolution : BatchNorm + ReLU.  ~1 M paramètres, 8 ms par image sur le CPU du PC.",
-            ha="center", fontsize=7, color="#444")
     fig.savefig(FIG / "architecture.png")
 
 
@@ -103,7 +102,7 @@ def tracks(snap_dir: Path):
             ax.axhline(80, color="yellow", lw=0.6, ls="--")
             ax.axhline(215, color="yellow", lw=0.6, ls="--")
         role = "test" if sc == "mini_monaco" else "validation" if sc == "mountain_track" else "entraînement"
-        col = RED if role == "test" else ORANGE if role == "validation" else "#222"
+        col = "black"
         ax.set_title(f"{sc}\n({role})", fontsize=6.5, color=col)
     fig.savefig(FIG / "tracks.png")
 
@@ -114,10 +113,10 @@ def curves(runs: dict):
     for ax, (title, path) in zip(np.atleast_1d(axes), runs.items()):
         h = json.loads(Path(path).read_text())["history"]
         ep = [r["epoch"] for r in h]
-        ax.plot(ep, [r["seen_steer_rmse"] for r in h], "-o", ms=3, color=BLUE, label="pistes d'entraînement (val.)")
-        ax.plot(ep, [r["unseen_steer_rmse"] for r in h], "-o", ms=3, color=RED, label="mountain_track (jamais vue)")
+        ax.plot(ep, [r["seen_steer_rmse"] for r in h], "-o", ms=3, color="black", label="pistes d'entraînement (validation)")
+        ax.plot(ep, [r["unseen_steer_rmse"] for r in h], "--s", ms=3, color="#777777", label="mountain_track (jamais vue)")
         best = int(np.argmin([r["unseen_steer_rmse"] for r in h]))
-        ax.axvline(ep[best], color=RED, ls=":", lw=1)
+        ax.axvline(ep[best], color="#777777", ls=":", lw=1)
         ax.set_title(title, fontsize=8)
         ax.set_xlabel("époque")
     np.atleast_1d(axes)[0].set_ylabel("RMSE direction")
@@ -143,7 +142,7 @@ def results(models: dict, tracks: list):
             M[i, j] = 2 if ok else (1 if r["clean_laps"] > 0 else 0)
             ax.text(j, i, f"{r['clean_laps']} / {r['departures']}", ha="center", va="center", fontsize=6.5)
     from matplotlib.colors import ListedColormap
-    ax.imshow(M, cmap=ListedColormap(["#f3b6b0", "#f8dc9c", "#b9e0c0"]), vmin=0, vmax=2, aspect="auto")
+    ax.imshow(M, cmap=ListedColormap(["#ffffff", "#d9d9d9", "#a6a6a6"]), vmin=0, vmax=2, aspect="auto")
     ax.set_xticks(range(len(tracks)))
     ax.set_xticklabels(tracks, fontsize=6.5, rotation=25, ha="right")
     ax.set_yticks(range(len(models)))
@@ -151,7 +150,7 @@ def results(models: dict, tracks: list):
     for sp in ax.spines.values():
         sp.set_visible(False)
     ax.tick_params(length=0)
-    ax.set_title("tours propres / sorties de piste en 2 min de conduite  (vert : réussi, orange : partiel, rouge : échec)",
+    ax.set_title("tours propres / sorties de piste en 2 min de conduite  (gris foncé : réussi, gris clair : partiel, blanc : échec)",
                  fontsize=7.5)
     fig.savefig(FIG / "results.png")
 

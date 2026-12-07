@@ -1,36 +1,45 @@
 """
-Build report/rapport_donkeycar.pdf (reportlab). Figures: python report/figures.py first.
-    python report/build_report.py
+Build report/rapport_donkeycar.pdf (research-paper layout, reportlab).
+    python report/figures.py && python report/build_report.py
+Tables are filled from docs/experiments/eval.jsonl and data/kaggle_upload/index.json.
 """
 
+import json
+from collections import defaultdict
 from pathlib import Path
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
-from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table,
-                                TableStyle)
+from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG = ROOT / "report" / "fig"
 OUT = ROOT / "report" / "rapport_donkeycar.pdf"
+EVAL = ROOT / "docs" / "experiments" / "eval.jsonl"
+INDEX = ROOT / "data" / "kaggle_upload" / "index.json"
 
-ss = getSampleStyleSheet()
-BODY = ParagraphStyle("body", parent=ss["BodyText"], fontName="Helvetica", fontSize=9.6, leading=13.2,
-                      alignment=TA_JUSTIFY, spaceAfter=5)
-H1 = ParagraphStyle("h1", parent=ss["Heading1"], fontName="Helvetica-Bold", fontSize=13.5, spaceBefore=8,
-                    spaceAfter=5, textColor=colors.HexColor("#1f4e8c"))
-H2 = ParagraphStyle("h2", parent=ss["Heading2"], fontName="Helvetica-Bold", fontSize=10.8, spaceBefore=6,
-                    spaceAfter=3, textColor=colors.HexColor("#1f4e8c"))
-CAP = ParagraphStyle("cap", parent=BODY, fontSize=8.2, leading=10.5, alignment=TA_CENTER,
-                     textColor=colors.HexColor("#444444"), spaceAfter=8)
-BUL = ParagraphStyle("bul", parent=BODY, leftIndent=12, bulletIndent=2, spaceAfter=2)
-TITLE = ParagraphStyle("title", parent=ss["Title"], fontName="Helvetica-Bold", fontSize=19, leading=24,
-                       textColor=colors.HexColor("#1f4e8c"))
-SUB = ParagraphStyle("sub", parent=BODY, alignment=TA_CENTER, fontSize=10.5, leading=14)
-CELL = ParagraphStyle("cell", parent=BODY, fontSize=8.2, leading=10, alignment=0, spaceAfter=0)
+R, BD, IT = "Times-Roman", "Times-Bold", "Times-Italic"
+BODY = ParagraphStyle("body", fontName=R, fontSize=10.5, leading=13.6, alignment=TA_JUSTIFY, spaceAfter=5)
+H1 = ParagraphStyle("h1", fontName=BD, fontSize=12, leading=15, spaceBefore=9, spaceAfter=4)
+H2 = ParagraphStyle("h2", fontName=BD, fontSize=10.5, leading=13.5, spaceBefore=6, spaceAfter=3)
+CAP = ParagraphStyle("cap", fontName=R, fontSize=9, leading=11.2, alignment=TA_JUSTIFY, spaceAfter=9,
+                     leftIndent=0.6 * cm, rightIndent=0.6 * cm)
+TTL = ParagraphStyle("ttl", fontName=BD, fontSize=16.5, leading=20.5, alignment=TA_CENTER, spaceAfter=10)
+AUT = ParagraphStyle("aut", fontName=R, fontSize=11, leading=14, alignment=TA_CENTER)
+AFF = ParagraphStyle("aff", fontName=IT, fontSize=10, leading=13, alignment=TA_CENTER)
+ABS = ParagraphStyle("abs", parent=BODY, fontSize=9.8, leading=12.6, leftIndent=1.1 * cm, rightIndent=1.1 * cm)
+ABT = ParagraphStyle("abt", fontName=BD, fontSize=10, alignment=TA_CENTER, spaceAfter=3)
+REF = ParagraphStyle("ref", fontName=R, fontSize=9.2, leading=11.4, leftIndent=0.6 * cm, firstLineIndent=-0.6 * cm,
+                     spaceAfter=2, alignment=TA_LEFT)
+CELL = ParagraphStyle("cell", fontName=R, fontSize=8.4, leading=10, alignment=TA_LEFT)
+CELLC = ParagraphStyle("cellc", parent=CELL, alignment=TA_CENTER)
+BUL = ParagraphStyle("bul", parent=BODY, leftIndent=0.5 * cm, bulletIndent=0.1 * cm, spaceAfter=2.5)
+
+_fig = [0]
+_tab = [0]
 
 
 def P(t):
@@ -38,243 +47,333 @@ def P(t):
 
 
 def B(items):
-    return [Paragraph(t, BUL, bulletText="•") for t in items]
+    return [Paragraph(t, BUL, bulletText="–") for t in items]
 
 
 def fig(name, width_cm, caption):
     p = FIG / name
-    if not p.is_file():
-        return [P(f"<i>[figure manquante : {name}]</i>")]
     from PIL import Image as PI
     w, h = PI.open(p).size
+    _fig[0] += 1
     img = Image(str(p), width=width_cm * cm, height=width_cm * cm * h / w)
-    return [KeepTogether([img, Paragraph(caption, CAP)])]
+    return [KeepTogether([Spacer(1, 2), img, Spacer(1, 3),
+                          Paragraph(f"<b>Figure {_fig[0]}.</b> {caption}", CAP)])]
 
 
-def table(data, widths, header=True):
-    rows = [[Paragraph(str(c), CELL) for c in r] for r in data]
+def table(data, widths, caption, center_from=1, fs=None):
+    _tab[0] += 1
+    st_cell = ParagraphStyle("c2", parent=CELL, fontSize=fs or CELL.fontSize)
+    st_cellc = ParagraphStyle("c3", parent=CELLC, fontSize=fs or CELL.fontSize)
+    rows = []
+    for i, r in enumerate(data):
+        rows.append([Paragraph(("<b>%s</b>" % c) if i == 0 else str(c), st_cellc if j >= center_from else st_cell)
+                     for j, c in enumerate(r)])
     t = Table(rows, colWidths=[w * cm for w in widths], hAlign="CENTER")
-    st = [("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#bbbbbb")),
-          ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 2.5),
-          ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5)]
-    if header:
-        st += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dfe8f4"))]
-    t.setStyle(TableStyle(st))
-    return t
+    t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.9, colors.black),
+                           ("LINEBELOW", (0, 0), (-1, 0), 0.5, colors.black),
+                           ("LINEBELOW", (0, -1), (-1, -1), 0.9, colors.black),
+                           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                           ("TOPPADDING", (0, 0), (-1, -1), 1.8), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.8)]))
+    cap = Paragraph(f"<b>Tableau {_tab[0]}.</b> {caption}", CAP)
+    return [KeepTogether([cap, t, Spacer(1, 8)])]
 
 
 def footer(canvas, doc):
     canvas.saveState()
-    canvas.setFont("Helvetica", 7.5)
-    canvas.setFillColor(colors.HexColor("#777777"))
-    canvas.drawString(2 * cm, 1.2 * cm, "Conduite autonome par imitation — simulateur DonkeyCar")
-    canvas.drawRightString(A4[0] - 2 * cm, 1.2 * cm, f"{doc.page}")
+    canvas.setFont(R, 9)
+    canvas.drawCentredString(A4[0] / 2, 1.2 * cm, str(doc.page))
     canvas.restoreState()
 
 
-def build():
+# ---------------------------------------------------------------------------- data for the tables
+TRACKS = ["roboracingleague_1", "circuit_launch", "generated_track", "warehouse", "warren", "waveshare",
+          "sparkfun_avc", "generated_road", "mountain_track", "mini_monaco"]
+SHORT = {"roboracingleague_1": "robo-<br/>racing", "circuit_launch": "circuit<br/>launch",
+         "generated_track": "gen.<br/>track", "warehouse": "ware-<br/>house", "warren": "warren",
+         "waveshare": "wave-<br/>share", "sparkfun_avc": "spark-<br/>fun", "generated_road": "gen.<br/>road",
+         "mountain_track": "<i>moun-<br/>tain</i>", "mini_monaco": "<i>mini-<br/>monaco</i>"}
+
+
+def eval_rows():
+    last = {}
+    for line in EVAL.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            r = json.loads(line)
+            last[(r["label"], r["scene"])] = r
+    return last
+
+
+def results_table(models):
+    last = eval_rows()
+    head = ["Modèle"] + [SHORT[t] for t in TRACKS]
+    data = [head]
+    for lab, name in models:
+        row = [name]
+        for t in TRACKS:
+            r = last.get((lab, t))
+            if r is None:
+                row.append("–")
+            else:
+                cell = f"{r['clean_laps']}/{r['departures']}"
+                row.append(f"<b>{cell}</b>" if r["clean_laps"] > 0 and r["dep_per_min"] < 2 else cell)
+        data.append(row)
+    return data
+
+
+def speed_table(models, tracks):
+    last = eval_rows()
+    data = [["Piste", "Enseignant"] + [n for _, n in models]]
+    for t in tracks:
+        row = [t.replace("_", "_")]
+        for lab in ["teacher"] + [m for m, _ in models]:
+            r = last.get((lab, t))
+            row.append(f"{r['best_clean_lap_s']:.2f} s ({r['mean_speed']:.2f})" if r and r["best_clean_lap_s"] else "–")
+        data.append(row)
+    return data
+
+
+def data_table():
+    idx = json.loads(INDEX.read_text(encoding="utf-8"))
+    per = defaultdict(lambda: [0, 0, 0])
+    for e in idx:
+        k = 2 if "dagger" in e["session"] else (1 if "noise" in e["session"] else 0)
+        per[e["scene"]][k] += e["frames"]
+    data = [["Piste", "Rôle", "Conduite propre", "Conduite bruitée", "DAgger", "Total"]]
+    for t in TRACKS:
+        a = per.get(t, [0, 0, 0])
+        role = "test" if t == "mini_monaco" else "validation" if t == "mountain_track" else "entraînement"
+        data.append([t, role] + [f"{v:,}".replace(",", " ") if v else "–" for v in a]
+                    + [f"{sum(a):,}".replace(",", " ") if sum(a) else "0"])
+    tot = [sum(per[t][k] for t in per) for k in range(3)]
+    data.append(["<b>Total</b>", ""] + [f"{v:,}".replace(",", " ") for v in tot] + [f"{sum(tot):,}".replace(",", " ")])
+    return data
+
+
+# ---------------------------------------------------------------------------- document
+def build(extra_models=()):
+    models = [("cnn_multi_v1", "DriveNet, 3 pistes"), ("cnn_all_v1", "DriveNet, 5 pistes + DAgger"),
+              ("ens_multi1_all1", "Ensemble des deux"), ("cnn_all_dn_strong", "DriveNet, aug. fortes*"),
+              ("cnn_all_r18_cpu", "ResNet18 ImageNet*")] + list(extra_models)
     s = []
-    # ------------------------------------------------------------------ title + abstract
-    s += [Spacer(1, 1.2 * cm), Paragraph("Conduite autonome multi-pistes par imitation", TITLE),
-          Paragraph("Un réseau convolutif qui conduit à partir de la seule caméra dans le simulateur DonkeyCar : "
-                    "données, entraînement distant, généralisation à des pistes jamais vues", SUB),
-          Spacer(1, 0.5 * cm)]
-    s += [Paragraph("Résumé", H2), P(
-        "Nous entraînons un réseau de neurones convolutif (CNN) à conduire une voiture dans le simulateur DonkeyCar "
-        "à partir de l'image de sa caméra et de sa vitesse, sans connaître sa position sur la piste. Le réseau "
-        "imite un <b>enseignant</b> (un autopilote qui, lui, connaît la ligne centrale de la piste). Les données "
-        "sont collectées sur le PC (simulation temps réel), l'entraînement est fait sur Kaggle. L'objectif est un "
-        "modèle qui roule vite et proprement sur <b>toutes</b> les pistes, y compris des pistes <b>jamais vues</b> "
-        "pendant l'entraînement. Le meilleur modèle obtenu (<b>cnn_multi_v1</b>) boucle sans sortie de piste trois "
-        "circuits d'entraînement presque à la vitesse de l'enseignant (meilleur tour 3 à 10 % plus lent) et "
-        "<b>généralise à deux circuits qu'il n'a jamais vus</b> (warren et mini_monaco, piste de test finale). "
-        "Le rapport montre aussi ce qui n'a pas marché et pourquoi : ajouter des pistes très différentes, "
-        "un réseau pré-entraîné et des augmentations fortes n'a pas suffi, et l'arrêt d'entraînement choisi sur "
-        "une piste inconnue produit des modèles sous-entraînés. Une piste (mountain_track) reste hors de portée "
-        "de tous les modèles ; nous en donnons la cause.")]
-    s += [Spacer(1, 0.3 * cm), table([
-        ["Élément", "Choix", "Justification courte"],
-        ["Apprentissage", "Imitation (behavioural cloning) + DAgger",
-         "Un enseignant parfait existe dans le simulateur ; DAgger corrige l'accumulation d'erreurs."],
-        ["Entrées / sorties", "Image 64x160 + vitesse → direction, accélération, frein",
-         "Aucune information privilégiée : le modèle est transférable à une vraie voiture."],
-        ["Réseau", "DriveNet (PilotNet réduit, ~1 M paramètres)", "8 ms par image sur le CPU du PC : temps réel garanti."],
-        ["Calcul", "Collecte sur PC, entraînement sur Kaggle",
-         "Le PC (2 cœurs, 8 Go, sans GPU) ne peut pas entraîner sur 130 000 images."],
-        ["Évaluation", "Conduite réelle dans le simulateur, 10 pistes",
-         "L'erreur image par image ne prédit pas la qualité de conduite (section 5.2)."],
-    ], [3.0, 6.0, 7.6])]
-    s += [PageBreak()]
+    s += [Spacer(1, 0.2 * cm),
+          Paragraph("Conduite autonome multi-pistes par apprentissage par imitation :<br/>"
+                    "généralisation d'un pilote visuel à des circuits inconnus dans le simulateur DonkeyCar", TTL),
+          Paragraph("Soufiane ECH-CHAFIY, Khadija EL MRABET, Rachid ABDELOUALI, Jihane JRA", AUT),
+          Spacer(1, 3), Paragraph("Encadrant : Reda DEHAK", AFF), Spacer(1, 2),
+          Paragraph("Décembre 2026", AFF), Spacer(1, 0.45 * cm)]
+    s += [Paragraph("Résumé", ABT), Paragraph(
+        "Nous étudions l'apprentissage d'un pilote automatique qui conduit une voiture dans le simulateur "
+        "DonkeyCar à partir de la seule image de sa caméra frontale et de sa vitesse. Le pilote est un réseau "
+        "convolutif léger entraîné par imitation d'un autopilote disposant de l'état exact du véhicule, avec "
+        "perturbations de trajectoire et agrégation de données (DAgger). Contraints par un poste de travail sans "
+        "GPU, nous séparons la simulation temps réel (sur le poste) et l'entraînement (sur Kaggle). Nous évaluons "
+        "les modèles en conduite fermée sur dix circuits, dont deux exclus de l'entraînement : l'un sert à la "
+        "sélection des modèles, l'autre de test final. Le meilleur modèle boucle sans sortie ses circuits "
+        "d'entraînement avec des temps au tour 3 à 11 % supérieurs à ceux de l'autopilote et généralise à deux "
+        "circuits jamais vus, dont le circuit de test. Nous montrons en outre que l'erreur de prédiction "
+        "hors ligne sur un circuit inconnu est un mauvais critère d'arrêt de l'entraînement, et que ni "
+        "l'ajout de circuits visuellement éloignés, ni un extracteur pré-entraîné sur ImageNet, ni des "
+        "augmentations fortes n'ont amélioré la généralisation dans nos conditions.", ABS),
+          Spacer(1, 3), Paragraph("<b>Mots-clés</b> : conduite autonome, apprentissage par imitation, DAgger, "
+                                  "réseaux convolutifs, généralisation hors distribution, ensembles de modèles.", ABS),
+          Spacer(1, 0.2 * cm)]
 
-    # ------------------------------------------------------------------ 1 intro
-    s += [Paragraph("1. Objectif et contraintes", H1), P(
-        "La voiture doit parcourir une piste le plus vite possible sans en sortir, en n'utilisant que sa caméra "
-        "frontale (320x240) et sa vitesse. Le simulateur fournit dix pistes de styles très différents (intérieur, "
-        "parking, route de campagne, herbe, piste miniature, route de montagne...). Le but n'est pas de réussir "
-        "une piste apprise par cœur mais d'obtenir un pilote qui <b>généralise</b> : c'est le critère principal."),
-          P("Trois contraintes pratiques ont guidé tous les choix :")]
-    s += B(["<b>Matériel</b> : PC à CPU i5-6300U (2 cœurs), 8 Go de RAM, sans GPU. La simulation tourne en "
-            "temps réel sur ce PC et le réseau doit décider en quelques millisecondes pendant que le simulateur "
-            "utilise le même processeur.",
-            "<b>Simulateur Windows en temps réel</b> : il ne peut pas tourner sur un serveur de calcul. La collecte "
-            "et l'évaluation se font donc sur le PC ; seul l'entraînement est déporté (Kaggle).",
-            "<b>Temps</b> : chaque aller-retour (collecte, envoi de 3 à 4 Go, entraînement, test) prend plusieurs "
-            "heures, ce qui limite le nombre d'expériences."])
-    s += fig("pipeline.png", 16.5, "Figure 1 — Chaîne de travail. Le simulateur et l'évaluation restent sur le PC, "
-             "l'entraînement est fait sur Kaggle ; la boucle DAgger ré-injecte les erreurs du modèle dans les données.")
+    # 1
+    s += [Paragraph("1. Introduction", H1), P(
+        "Apprendre à conduire à partir d'images par imitation d'un conducteur est une approche ancienne "
+        "(ALVINN [1]) remise au premier plan par PilotNet [2], qui associe directement l'image de la caméra à "
+        "l'angle de braquage. Sa principale faiblesse est connue : un modèle entraîné sur les états visités par "
+        "l'expert accumule les erreurs dès qu'il s'écarte de ces états [3], et sa capacité à conduire sur un "
+        "environnement différent de celui de l'entraînement est limitée [4]."),
+          P("Le simulateur DonkeyCar [5] propose une dizaine de circuits très différents (intérieur, parking, "
+            "route, pelouse, piste miniature, route de montagne). Notre objectif est un pilote unique, rapide et "
+            "précis sur tous les circuits, et surtout capable de <i>généraliser</i> à des circuits non vus. "
+            "Nos contributions sont : (i) une chaîne complète de collecte, d'entraînement distant et "
+            "d'évaluation en boucle fermée adaptée à un matériel modeste ; (ii) une évaluation sur dix circuits "
+            "avec séparation stricte entraînement / validation / test ; (iii) une analyse des facteurs qui ont "
+            "amélioré ou dégradé la généralisation, dont le choix du critère d'arrêt.")]
 
-    # ------------------------------------------------------------------ 2 data
-    s += [Paragraph("2. Données", H1), Paragraph("2.1 Pistes et rôle de chaque piste", H2), P(
-        "Les pistes sont réparties en trois groupes. Cette séparation est la base de toute mesure de "
-        "généralisation : une piste utilisée pour choisir un modèle ne peut plus servir de test.")]
-    s += B(["<b>Entraînement (8 pistes)</b> : roboracingleague_1, circuit_launch, generated_track, warehouse, "
-            "warren, waveshare, sparkfun_avc, generated_road.",
-            "<b>Validation (mountain_track)</b> : jamais apprise, sert à comparer les modèles entre eux.",
-            "<b>Test final (mini_monaco)</b> : jamais apprise ni utilisée pour un choix ; mesurée une seule fois "
-            "par modèle."])
-    s += fig("tracks.png", 16.5, "Figure 2 — Image caméra de chaque piste. Les pointillés jaunes délimitent la "
-             "bande conservée (lignes 80 à 215) : le ciel/décor du haut et le capot du bas sont retirés.")
-    s += [Paragraph("2.2 Enseignant et collecte", H2), P(
-        "L'enseignant est un autopilote de poursuite de trajectoire : il connaît la ligne centrale (nœuds de la "
-        "piste), son écart latéral et son cap, et calcule direction, accélération et frein (vitesse cible réduite "
-        "avant les virages). Ses réglages ont été optimisés piste par piste par une recherche automatique "
-        "(meilleur tour sous contrainte d'écart maximal). Sur les pistes où il a un réglage il boucle sans sortie "
-        "(une seule sortie en 2 min sur warehouse ; figure 4, ligne « Enseignant »)."),
-          P("Deux types de données sont enregistrés (image, vitesse, commande de l'enseignant à chaque image) :")]
-    s += B(["<b>Conduite bruitée</b> : l'enseignant conduit, on ajoute des perturbations à sa direction ; "
-            "l'étiquette reste la commande <i>non bruitée</i>. Le modèle voit ainsi des situations de "
-            "récupération (voiture décentrée) qu'une conduite parfaite ne montre jamais.",
-            "<b>DAgger</b> : c'est le CNN qui conduit, l'enseignant indique pour chaque image la commande qu'il "
-            "aurait donnée. On collecte exactement les situations où le modèle se trompe — c'est la réponse "
-            "classique au problème d'accumulation d'erreurs du clonage de comportement."])
-    s += [P("Total : 19 sessions, <b>132 000 images</b> (4 Go après prétraitement). Deux pistes (sparkfun_avc, "
-            "generated_road) ne permettent pas à l'enseignant de faire un tour propre (obstacles en carton sur la "
-            "ligne centrale ; route ouverte non bouclée) : elles sont enregistrées à vitesse modérée, car les "
-            "étiquettes restent correctes même si l'enseignant sort parfois de la route.")]
+    # 2
+    s += [Paragraph("2. Environnement et contraintes", H1), P(
+        "La voiture reçoit à 20 Hz une image RGB 320x240, sa vitesse, et envoie direction, accélération et "
+        "frein. Le simulateur fournit aussi l'écart latéral à la ligne centrale et l'indice du segment de piste "
+        "courant ; ces informations privilégiées ne sont utilisées que par l'enseignant et pour l'évaluation, "
+        "jamais par le réseau. Le poste dispose d'un processeur i5-6300U (2 cœurs), de 8 Go de mémoire et "
+        "d'aucun GPU. Le simulateur ne fonctionne qu'en temps réel sous Windows : collecte et évaluation sont "
+        "donc réalisées sur le poste, et le réseau doit répondre en quelques millisecondes en partageant le "
+        "processeur avec le simulateur. L'entraînement est déporté sur Kaggle (GPU T4 ou CPU), les données y "
+        "étant transférées sous forme de tableaux prétraités (figure 1).")]
+    s += fig("pipeline.png", 15.0, "Chaîne de traitement. Collecte et évaluation sur le poste local (simulation "
+             "temps réel), entraînement sur Kaggle. La boucle DAgger ré-injecte les états visités par le réseau.")
 
-    # ------------------------------------------------------------------ 3 model
-    s += [Paragraph("3. Modèle et entraînement", H1), Paragraph("3.1 Prétraitement et réseau", H2), P(
-        "L'image est recadrée (lignes 80 à 215) puis réduite à 64x160 ; la même fonction est utilisée à "
-        "l'entraînement et en conduite, ce qui élimine tout écart entre les deux. Le réseau DriveNet est une "
-        "version réduite de PilotNet (NVIDIA) : cinq convolutions avec BatchNorm, puis deux couches denses qui "
-        "reçoivent aussi la vitesse (le freinage dépend de la vitesse). Trois sorties : direction (tanh), "
-        "accélération (sigmoïde) et frein (régression). Sa taille (~1 M paramètres) est choisie pour décider en "
-        "<b>8 ms</b> sur le CPU du PC, une marge suffisante à 20 images/s même avec deux réseaux en parallèle.")]
-    s += fig("architecture.png", 16.5, "Figure 3 — DriveNet : 5 convolutions (BatchNorm + ReLU), la vitesse est "
-             "concaténée avant les couches denses.")
-    s += [Paragraph("3.2 Entraînement", H2), P(
-        "Perte = erreur quadratique sur la direction + 0,5 x accélération + 0,1 x frein (pondéré car les images "
-        "de freinage sont rares). Chaque piste a le même poids dans les tirages, sinon les pistes les plus "
-        "enregistrées dominent. Augmentations « v1 » : miroir horizontal (avec direction inversée, ce qui "
-        "équilibre virages à gauche et à droite), luminosité, contraste, dominante de couleur, saturation, "
-        "bande d'ombre, bruit. Validation : les 15 % finaux de chaque session (coupe temporelle, pour ne pas "
-        "valider sur des images quasi identiques à celles d'entraînement)."),
-          P("Calcul : Kaggle n'a fourni <b>aucun GPU</b> pendant les dix dernières heures du projet (session restée "
-            "en file d'attente). Les derniers entraînements ont donc été faits sur les CPU de Kaggle (8 min par "
-            "époque pour DriveNet, 16 min pour ResNet18 sur une image sur deux), ce qui a limité les expériences.")]
+    # 3
+    s += [Paragraph("3. Méthode", H1), Paragraph("3.1 Enseignant", H2), P(
+        "L'enseignant est un suiveur de trajectoire : il vise un point de la ligne centrale situé quelques "
+        "segments en avant, corrige l'écart latéral et le cap, et règle sa vitesse cible selon la courbure à "
+        "venir (freinage avant les virages). Ses paramètres (anticipation, gains, vitesses minimale et "
+        "maximale) sont optimisés pour chaque circuit par recherche locale, en minimisant le temps au tour "
+        "sous une contrainte d'écart latéral maximal. Le temps limite de cette recherche est exprimé en temps "
+        "simulé, car certains circuits sont rendus plus lentement que le temps réel sur notre poste.")]
+    s += [Paragraph("3.2 Données", H2), P(
+        "Chaque échantillon associe une image, la vitesse et la commande de l'enseignant. Deux modes de collecte "
+        "sont combinés. En <i>conduite bruitée</i>, une perturbation aléatoire est ajoutée à la direction "
+        "appliquée tandis que l'étiquette reste la commande non perturbée : le jeu de données contient ainsi des "
+        "situations de rattrapage. En <i>DAgger</i> [3], le réseau conduit et l'enseignant étiquette chaque "
+        "image, ce qui couvre précisément les états où le réseau se trompe. Sur sparkfun_avc (obstacles sur la "
+        "ligne centrale) et generated_road (route ouverte), l'enseignant ne réalise pas de tour sans sortie ; "
+        "ces circuits sont enregistrés à vitesse modérée, les étiquettes restant valides. La composition du "
+        "jeu de données est donnée au tableau 1 et un exemple d'image par circuit à la figure 2.")]
+    s += table(data_table(), [3.6, 2.3, 2.5, 2.6, 2.0, 2.0],
+               "Nombre d'images par circuit et par mode de collecte. mountain_track ne sert qu'à la validation ; "
+               "mini_monaco n'est jamais enregistré.", center_from=2)
+    s += fig("tracks.png", 15.5, "Image caméra de chaque circuit. Les pointillés délimitent la bande conservée "
+             "par le prétraitement (lignes 80 à 215).")
+    s += [Paragraph("3.3 Modèle", H2), P(
+        "L'image est recadrée (lignes 80 à 215, ce qui retire le décor et le capot) puis réduite à 64x160 ; la "
+        "même fonction est utilisée à l'entraînement et en conduite. Le réseau, DriveNet (figure 3), est une "
+        "version réduite de PilotNet [2] : cinq convolutions avec normalisation de lot, puis deux couches "
+        "denses recevant aussi la vitesse, dont dépend la décision de freiner. Les sorties sont la direction "
+        "(tanh), l'accélération (sigmoïde) et l'intensité de freinage. Avec environ un million de paramètres, "
+        "l'inférence prend 8 ms sur le processeur du poste, ce qui permet le temps réel à 20 Hz et l'usage de "
+        "plusieurs réseaux simultanément (section 5.2).")]
+    s += fig("architecture.png", 15.5, "Architecture de DriveNet. Chaque convolution est suivie d'une "
+             "normalisation de lot et d'une ReLU ; /2 indique un pas de 2.")
+    s += [Paragraph("3.4 Entraînement", H2), P(
+        "La fonction de coût est l'erreur quadratique sur la direction, plus 0,5 fois celle sur l'accélération "
+        "et 0,1 fois celle sur le freinage, pondérée car les images de freinage sont rares. Les circuits sont "
+        "échantillonnés avec le même poids, afin que les circuits les plus enregistrés ne dominent pas. Les "
+        "augmentations de base sont le miroir horizontal (avec inversion de la direction, qui équilibre virages "
+        "à gauche et à droite), la luminosité, le contraste, la dominante de couleur, la saturation, une bande "
+        "d'ombre et un bruit de capteur. L'optimiseur est AdamW avec un taux d'apprentissage à cycle unique. "
+        "La validation utilise les 15 % finaux de chaque session : une coupe temporelle évite de valider sur "
+        "des images quasi identiques à celles de l'entraînement.")]
 
-    # ------------------------------------------------------------------ 4 protocol
+    # 4
     s += [Paragraph("4. Protocole d'évaluation", H1), P(
-        "Un modèle est jugé sur sa <b>conduite</b>, pas sur son erreur hors ligne : sur chaque piste il conduit "
-        "2 minutes depuis la ligne de départ ; une sortie de piste ou une collision remet la voiture au départ. "
-        "On compte les <b>tours propres</b> (sans aucune sortie), les <b>sorties</b>, la vitesse moyenne et le "
-        "meilleur tour. Une sortie est déclarée quand l'écart à la ligne centrale dépasse 3 m (bord de la "
-        "route). Exception justifiée par les images : sur mountain_track la ligne de référence est la ligne jaune "
-        "d'une route à deux voies, et à 3 m la voiture est encore dans la voie de gauche ; le bord y est à 4 m."),
-          P("Le simulateur tournant parfois plus lentement que le temps réel (pistes lourdes à afficher), les "
-            "limites de temps du réglage de l'enseignant sont exprimées en temps simulé et le nombre de sorties est "
-            "aussi rapporté par minute simulée.")]
+        "Les dix circuits sont répartis en huit circuits d'entraînement, un circuit de validation "
+        "(mountain_track), utilisé uniquement pour comparer les modèles, et un circuit de test (mini_monaco), "
+        "jamais utilisé pour une décision. Chaque modèle conduit deux minutes par circuit depuis la ligne de "
+        "départ ; une sortie de piste ou une collision replace la voiture au départ. Nous mesurons le nombre de "
+        "<i>tours propres</i> (sans sortie), le nombre de sorties, le meilleur tour et la vitesse moyenne. Une "
+        "sortie est déclarée lorsque l'écart à la ligne centrale dépasse 3 m. Sur mountain_track, route à deux "
+        "voies dont la ligne de référence est le marquage central, la voiture est encore sur sa voie à 3 m : le "
+        "seuil y est fixé à 4 m, ce qui correspond au bord de la chaussée. Ce protocole en boucle fermée est "
+        "préféré aux métriques hors ligne, dont la corrélation avec la qualité de conduite est faible [4] ; "
+        "nos propres résultats le confirment (section 5.3).")]
 
-    # ------------------------------------------------------------------ 5 results
-    s += [Paragraph("5. Expériences et résultats", H1), Paragraph("5.1 Modèles comparés", H2), table([
-        ["Modèle", "Données", "Idée testée"],
-        ["cnn_multi_v1", "3 pistes, conduite bruitée", "Base : DriveNet + augmentations v1"],
-        ["cnn_all_v1", "5 pistes (+ warehouse, warren) + DAgger", "Plus de pistes = meilleure généralisation ?"],
-        ["DriveNet aug. fortes", "6 pistes + DAgger", "Augmentations fortes (couleurs permutées, gris, zoom, "
-         "rotation, textures, masquage) ; époque choisie sur mountain_track"],
-        ["ResNet18 pré-entraîné", "6 pistes + DAgger (1 image sur 2)",
-         "Début de ResNet18 appris sur ImageNet (bords, lignes génériques)"],
-        ["Ensemble", "cnn_multi_v1 + cnn_all_v1", "Fusion : moyenne des commandes des deux réseaux"],
-    ], [3.4, 5.2, 8.0])]
-    s += [Spacer(1, 0.25 * cm)]
-    s += fig("results.png", 17.0, "Figure 4 — Résultats en conduite (tours propres / sorties en 2 min). "
-             "« – » : non mesuré (l'enseignant n'a pas de réglage pour les pistes de test ; mini_monaco n'est "
-             "mesurée qu'une fois par modèle retenu).")
-    s += [P("<b>Le meilleur compromis est cnn_multi_v1</b>. Sur ses trois pistes d'entraînement il ne sort jamais "
-            "et roule à la vitesse de l'enseignant (meilleurs tours 15,95 / 14,9 / 9,1 s contre 15,5 / 14,4 / "
-            "8,2 s, soit 3 à 10 % plus lent). Il <b>généralise</b> à deux circuits jamais vus : warren (6 tours "
-            "propres, 3 sorties) et surtout <b>mini_monaco, la piste de test</b> (4 tours propres, 1 sortie, "
-            "meilleur tour 20,6 s). cnn_all_v1, entraîné sur deux pistes de plus, réussit warehouse et warren mais "
-            "perd circuit_launch et fait moins bien sur mini_monaco : ajouter des pistes très différentes sans "
-            "augmenter la capacité ni la durée d'entraînement a dilué l'apprentissage.")]
+    # 5
+    s += [Paragraph("5. Expériences et résultats", H1), Paragraph("5.1 Modèles comparés", H2), P(
+        "Nous comparons : DriveNet entraîné sur trois circuits en conduite bruitée ; DriveNet entraîné sur cinq "
+        "circuits avec un round de DAgger ; un ensemble de ces deux réseaux ; et deux variantes entraînées sur "
+        "six circuits visant explicitement la généralisation, toutes deux avec des augmentations fortes "
+        "(permutation des canaux de couleur, niveaux de gris, zoom, rotation et translation verticale, textures "
+        "basse fréquence, flou, masquage aléatoire) : DriveNet, et un extracteur ResNet18 [6] pré-entraîné sur "
+        "ImageNet (couches jusqu'à <i>layer2</i>, 15 ms par image après compilation TorchScript). Pour ces deux "
+        "variantes (*), l'époque conservée est celle qui minimise l'erreur de direction sur mountain_track.")]
+    s += table(results_table([("teacher", "Enseignant")] + models),
+               [3.3] + [1.33] * 9 + [1.5],
+               "Résultats en boucle fermée : tours propres / sorties en deux minutes de conduite. En gras : "
+               "au moins un tour propre et moins de deux sorties par minute. En italique : circuits exclus de "
+               "l'entraînement (validation, test). « – » : non mesuré ; l'enseignant n'est pas défini sur le "
+               "circuit de test, et sparkfun_avc et generated_road n'ont pas de réglage validé. (*) mountain_track mesuré avec le seuil de 3 m pour ces deux variantes.", fs=8.2)
+    s += [P("DriveNet entraîné sur trois circuits obtient le meilleur compromis. Il ne sort jamais de ses trois "
+            "circuits d'entraînement et <b>généralise à deux circuits jamais vus</b> : warren (6 tours propres, "
+            "3 sorties) et le circuit de test mini_monaco (4 tours propres, 1 sortie). Ses temps au tour sont "
+            "proches de ceux de l'enseignant (tableau 3). Le modèle entraîné sur cinq circuits réussit warehouse "
+            "et warren mais perd circuit_launch et se dégrade sur mini_monaco : à capacité et durée "
+            "d'entraînement égales, l'ajout de circuits visuellement éloignés a dilué l'apprentissage plutôt que "
+            "de l'enrichir. Les variantes (*) échouent presque partout ; la section 5.3 en donne la cause.")]
+    s += table(speed_table(models[:2], ["roboracingleague_1", "circuit_launch", "generated_track", "warehouse",
+                                       "warren", "mini_monaco"]),
+               [4.0, 3.6, 3.6, 3.6],
+               "Meilleur tour propre (vitesse moyenne en m/s) de l'enseignant et des deux meilleurs modèles.")
 
-    s += [Paragraph("5.2 Généralisation : ce que montrent les courbes", H2), P(
+    s += [Paragraph("5.2 Fusion de modèles", H2), P(
+        "Nous avons évalué deux formes de fusion. L'<i>ensemble</i> [7] fait conduire plusieurs réseaux "
+        "simultanément et moyenne leurs commandes ; DriveNet étant léger, deux réseaux tiennent en temps réel "
+        "(environ 30 ms par image sur le poste chargé). L'ensemble des deux meilleurs modèles corrige l'échec de "
+        "cnn_all_v1 sur circuit_launch (6 tours, 1 sortie contre 0 tour, 9 sorties), car les erreurs des deux "
+        "réseaux y sont peu corrélées, mais il hérite de l'échec de cnn_multi_v1 sur warehouse et n'améliore "
+        "pas mountain_track, où les deux réseaux se trompent dans le même sens. La <i>moyenne des poids</i> "
+        "(« model soup » [8]) de plusieurs entraînements partageant la même initialisation a également été "
+        "mise en œuvre, avec sélection gloutonne des ingrédients sur les données de validation.")]
+
+    s += [Paragraph("5.3 Critère d'arrêt et généralisation", H2), P(
         "Pour viser la généralisation, nous avons suivi pendant l'entraînement l'erreur de direction sur "
-        "mountain_track, jamais apprise. La figure 5 montre un résultat net et reproductible sur deux "
-        "architectures : l'erreur sur les pistes d'entraînement baisse à chaque époque, mais l'erreur sur la "
-        "piste inconnue atteint son minimum très tôt (époque 2 à 5) puis <b>remonte</b> : au-delà, le réseau "
-        "apprend des détails propres aux pistes d'entraînement.")]
-    s += fig("curves.png", 15.5, "Figure 5 — Erreur de direction (RMSE) par époque : validation des pistes "
-             "d'entraînement (bleu) et piste jamais vue (rouge). Pointillé : époque retenue par le critère "
-             "« piste inconnue ».")
-    s += [P("Nous avons d'abord retenu l'époque qui minimise l'erreur sur la piste inconnue. <b>C'était une "
-            "erreur</b>, et c'est l'enseignement principal du projet : ces modèles, arrêtés trop tôt, étaient "
-            "sous-entraînés (erreur 0,19 à 0,25 sur les pistes d'entraînement contre 0,09 pour cnn_all_v1) et "
-            "conduisent mal <b>partout</b>, y compris sur la piste inconnue (figure 4 : 0 tour propre sur "
-            "mini_monaco). L'erreur image par image sur une piste différente n'est pas un bon indicateur de la "
-            "conduite : la conduite est une boucle fermée où une petite erreur systématique s'accumule. Le "
-            "critère a été corrigé (époque choisie sur la validation des pistes d'entraînement, comparaison des "
-            "modèles par la conduite sur mountain_track) ; le pré-entraînement ImageNet et les augmentations "
-            "fortes n'ont pas pu être ré-évalués avec ce critère faute de GPU.")]
-
-    s += [Paragraph("5.3 Fusion de modèles", H2), P(
-        "Deux fusions ont été étudiées. (1) La <b>moyenne des poids</b> (« model soup ») de plusieurs "
-        "entraînements partant des mêmes poids initiaux : implémentée (choix gourmand des ingrédients) mais "
-        "non exploitable ici, les entraînements nécessaires n'ayant pu tourner qu'en CPU. (2) "
-        "L'<b>ensemble</b> : les deux réseaux conduisent en même temps et leurs commandes sont moyennées. "
-        "DriveNet étant léger, l'ensemble tient en temps réel (environ 30 ms pour deux réseaux, contre 16 ms "
-        "pour un seul sur le PC chargé). Sur circuit_launch, où cnn_all_v1 seul échoue (0 / 9), l'ensemble "
-        "boucle 6 tours avec 1 sortie : la moyenne corrige les erreurs non corrélées des deux modèles. Il "
-        "n'apporte en revanche rien sur mountain_track, où les deux modèles se trompent dans le même sens.")]
+        "mountain_track. Le phénomène est le même pour les deux architectures (figure 4) : l'erreur sur les "
+        "circuits d'entraînement décroît à chaque époque, tandis que l'erreur sur le circuit inconnu atteint son "
+        "minimum très tôt (époques 2 à 5) puis remonte. Arrêter l'entraînement à ce minimum semblait donc "
+        "naturel. Les modèles ainsi obtenus sont pourtant <b>sous-entraînés</b> (RMSE de direction de 0,19 à "
+        "0,25 sur la validation des circuits d'entraînement, contre 0,09 pour cnn_all_v1) et conduisent mal sur "
+        "tous les circuits, y compris le circuit inconnu (tableau 2 : aucun tour propre sur mini_monaco). Une "
+        "erreur image par image faible ne garantit pas une conduite stable : en boucle fermée, une petite erreur "
+        "systématique déplace la voiture vers des états absents des données et s'amplifie, conformément à [3, 4]. "
+        "Nous retenons donc l'époque sur la validation des circuits d'entraînement et comparons les modèles "
+        "par leur conduite sur le circuit de validation.")]
+    s += fig("curves.png", 14.5, "RMSE de direction par époque sur la validation des circuits d'entraînement "
+             "(trait plein) et sur mountain_track, jamais appris (tirets). Pointillé vertical : époque retenue "
+             "par le critère « circuit inconnu ».")
 
     s += [Paragraph("5.4 Analyse de l'échec sur mountain_track", H2), P(
-        "Aucun modèle ne passe le premier virage à droite de mountain_track, même ralenti (accélération x 0,65). "
-        "Les images montrent pourquoi : la route a deux voies séparées par une ligne jaune, et le modèle, "
-        "habitué à des pistes où la bande à suivre est délimitée par ses bords, ne braque pas assez et dérive "
-        "dans la voie de gauche jusqu'au rail ; un fort reflet du soleil masque aussi le marquage. Aucune piste "
-        "d'entraînement n'a cette géométrie (generated_road, ajoutée en fin de projet, en est la plus proche). "
-        "C'est un manque de données, pas un défaut de réglage.")]
-    s += fig("mountain.png", 16.5, "Figure 6 — mountain_track vue par le modèle avant la sortie : la voiture "
-             "dérive vers la gauche (écart à la ligne jaune en mètres) au lieu de suivre le virage à droite.")
+        "Aucun modèle ne franchit le premier virage à droite de mountain_track, y compris avec une accélération "
+        "réduite de 35 % (19 sorties contre 24). La figure 5 montre la cause : la route comporte deux voies "
+        "séparées par un marquage central, et le réseau, entraîné sur des pistes délimitées par leurs bords, ne "
+        "braque pas assez et dérive vers la voie de gauche jusqu'au rail de sécurité ; un reflet du soleil sur la "
+        "chaussée masque de plus le marquage. Aucun circuit d'entraînement ne présente cette géométrie, "
+        "generated_road étant le plus proche. Il s'agit d'un écart de distribution que ni les augmentations ni "
+        "le pré-entraînement n'ont compensé.")]
+    s += fig("mountain.png", 15.5, "Images vues par cnn_multi_v1 sur mountain_track avant la sortie (segment de "
+             "piste et écart latéral en mètres) : la voiture dérive vers la gauche au lieu de suivre le virage.")
 
-    # ------------------------------------------------------------------ 6 limits / conclusion
-    s += [Paragraph("6. Limites et perspectives", H1)]
-    s += B(["<b>Pistes non maîtrisées</b> : mountain_track (validation), waveshare (piste miniature, tours de "
-            "4 s), sparkfun_avc (obstacles) et generated_road (route ouverte). Elles demandent des données "
-            "spécifiques — l'enseignant y fonctionne, les données des trois dernières sont déjà collectées.",
-            "<b>Calcul</b> : sans GPU, un entraînement complet prend plusieurs heures. Avec un GPU, les "
-            "entraînements CPU lancés en fin de projet (DriveNet sur 8 pistes jusqu'à convergence, "
-            "ResNet18 pré-entraîné, plusieurs graines pour la moyenne des poids) et un round DAgger "
-            "supplémentaire sont la suite directe ; le code est prêt.",
-            "<b>Vitesse</b> : le modèle copie la vitesse de l'enseignant ; un enseignant plus rapide (réglé par "
-            "piste) donnerait directement un modèle plus rapide."])
+    # 6
+    s += [Paragraph("6. Discussion et limites", H1)]
+    s += B(["<b>Diversité des données.</b> Le gain de généralisation dépend surtout de la ressemblance entre "
+            "circuits d'entraînement et circuits nouveaux. Ajouter des circuits très différents sans augmenter la "
+            "capacité ni la durée d'entraînement a dégradé les performances sur les circuits initiaux.",
+            "<b>Circuits non maîtrisés.</b> waveshare (piste miniature aux tours de 4 s), sparkfun_avc "
+            "(obstacles), generated_road (route ouverte) et mountain_track restent hors de portée ; les données "
+            "des trois premiers sont collectées, et la validation sur mountain_track montre qu'une route à deux "
+            "voies exige des exemples de ce type.",
+            "<b>Coût des expériences.</b> Chaque itération (collecte, transfert de 3 à 4 Go, entraînement, "
+            "évaluation sur dix circuits) prend plusieurs heures, ce qui a limité le nombre de variantes "
+            "évaluées en conduite, notamment l'effet du pré-entraînement avec le critère d'arrêt corrigé.",
+            "<b>Vitesse.</b> Le pilote reproduit la vitesse de l'enseignant ; un enseignant plus rapide, optimisé "
+            "par circuit, se traduirait directement par un pilote plus rapide."])
+
+    # 7
     s += [Paragraph("7. Conclusion", H1), P(
-        "Nous avons construit une chaîne complète de conduite autonome par imitation adaptée à un PC modeste : "
-        "collecte avec un enseignant et DAgger sur le PC, entraînement déporté sur Kaggle, évaluation en "
-        "conduite réelle sur dix pistes avec une séparation stricte entre entraînement, validation et test. Le "
-        "modèle retenu, <b>cnn_multi_v1</b> (8 ms par image), boucle sans erreur ses pistes d'entraînement à "
-        "la vitesse de l'enseignant et <b>généralise à deux circuits jamais vus</b>, dont la piste de test. "
-        "Les expériences montrent aussi que la généralisation se mesure en conduite et non par l'erreur image "
-        "par image, et qu'elle dépend d'abord de la ressemblance entre pistes d'entraînement et pistes "
-        "nouvelles : c'est la diversité ciblée des données, plus que la taille du réseau, qui reste le levier "
-        "principal.")]
-    s += [Spacer(1, 0.3 * cm), P("<font size=8>Code : github.com/soufiane-ech/DonkeyCar — scripts principaux : "
-                                 "tools/collect_all.py (collecte), tools/pack_kaggle.py (données), "
-                                 "kaggle/train_kaggle.py (entraînement), kaggle/soup.py (fusion), "
-                                 "tools/eval_tracks.py (évaluation), donkey/cnn.py (réseau et pilote).</font>")]
+        "Nous avons réalisé une chaîne complète de conduite autonome par imitation adaptée à un matériel sans "
+        "GPU : collecte avec un enseignant et DAgger sur le poste, entraînement sur Kaggle, évaluation en boucle "
+        "fermée sur dix circuits avec séparation stricte entre entraînement, validation et test. Le pilote "
+        "retenu (DriveNet, 8 ms par image) boucle sans sortie ses circuits d'entraînement avec des temps proches "
+        "de l'enseignant et généralise à deux circuits non vus, dont le circuit de test. Nos expériences montrent "
+        "que la généralisation doit être mesurée en conduite et non par l'erreur hors ligne, et qu'elle dépend "
+        "avant tout de la couverture des situations par les données d'entraînement. Les prolongements naturels "
+        "sont des données ciblées sur les géométries manquantes (route à deux voies), de nouveaux rounds de "
+        "DAgger, et l'évaluation en conduite des variantes pré-entraînées avec le critère d'arrêt corrigé.")]
 
-    doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=1.7 * cm,
-                            bottomMargin=1.8 * cm, title="Conduite autonome multi-pistes par imitation")
+    s += [Paragraph("Références", H1)]
+    refs = [
+        "[1] D. A. Pomerleau. ALVINN: An Autonomous Land Vehicle in a Neural Network. <i>NIPS</i>, 1989.",
+        "[2] M. Bojarski et al. End to End Learning for Self-Driving Cars. <i>arXiv:1604.07316</i>, 2016.",
+        "[3] S. Ross, G. Gordon, D. Bagnell. A Reduction of Imitation Learning and Structured Prediction to "
+        "No-Regret Online Learning. <i>AISTATS</i>, 2011.",
+        "[4] F. Codevilla, A. M. López, V. Koltun, A. Dosovitskiy. On Offline Evaluation of Vision-based "
+        "Driving Models. <i>ECCV</i>, 2018.",
+        "[5] T. Kramer et al. gym-donkeycar : environnement OpenAI Gym pour le simulateur DonkeyCar. "
+        "github.com/tawnkramer/gym-donkeycar.",
+        "[6] K. He, X. Zhang, S. Ren, J. Sun. Deep Residual Learning for Image Recognition. <i>CVPR</i>, 2016.",
+        "[7] B. Lakshminarayanan, A. Pritzel, C. Blundell. Simple and Scalable Predictive Uncertainty "
+        "Estimation using Deep Ensembles. <i>NeurIPS</i>, 2017.",
+        "[8] M. Wortsman et al. Model soups: averaging weights of multiple fine-tuned models improves accuracy "
+        "without increasing inference time. <i>ICML</i>, 2022.",
+    ]
+    s += [Paragraph(r, REF) for r in refs]
+    s += [Spacer(1, 4), Paragraph("Code et données : github.com/soufiane-ech/DonkeyCar.", REF)]
+
+    doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=2.1 * cm, rightMargin=2.1 * cm, topMargin=2.0 * cm,
+                            bottomMargin=2.0 * cm, title="Conduite autonome multi-pistes par apprentissage par imitation",
+                            author="S. Ech-Chafiy, K. El Mrabet, R. Abdelouali, J. Jra")
     doc.build(s, onFirstPage=footer, onLaterPages=footer)
     print("written", OUT)
 
