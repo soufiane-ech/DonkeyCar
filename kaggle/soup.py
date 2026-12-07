@@ -71,7 +71,7 @@ def main() -> int:
                 se += float(((s[:, 0] - y[:, 0]) ** 2).sum())
                 te += float(((t[:, 0] - y[:, 1]) ** 2).sum())
             res[k] = {"steer_rmse": round((se / len(X)) ** 0.5, 4), "throttle_mse": round(te / len(X), 5),
-                      "loss": se / len(X) + 0.5 * te / len(X)}
+                      "loss": se / len(X) + 0.1 * te / len(X)}   # same score as train_kaggle --select-throttle
         res["score"] = res.get("unseen", res["seen"])["loss"]
         return res
 

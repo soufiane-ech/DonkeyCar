@@ -22,6 +22,9 @@ TRAIN = ["roboracingleague_1", "circuit_launch", "generated_track", "warehouse",
 UNSEEN = ["mountain_track", "mini_monaco"]
 OUT = ROOT / "docs" / "experiments" / "eval.jsonl"
 TEACHER = {"roboracingleague_1": "teacher_fast_v1.json"}
+# departure = |cte| above this (m). mountain_track is a two-lane road whose reference line is the
+# yellow centre line: the asphalt edge is ~4 m away (|cte| = 3 is still inside the left lane).
+CTE_LIMIT = {"mountain_track": 4.0}
 
 
 def main() -> int:
@@ -40,7 +43,8 @@ def main() -> int:
         tmp = ROOT / "docs" / "experiments" / "_eval_tmp.jsonl"
         tmp.unlink(missing_ok=True)
         cmd = [sys.executable, "scripts/run_driver.py", "--scene", scene, "--minutes", str(args.minutes),
-               "--json-out", str(tmp), "--label", label, "--quiet"]
+               "--json-out", str(tmp), "--label", label, "--quiet",
+               "--cte-limit", str(CTE_LIMIT.get(scene, 3.0))]
         if args.teacher:
             prof = ROOT / "models" / "profiles" / TEACHER.get(scene, f"teacher_{scene}.json")
             if not prof.is_file():

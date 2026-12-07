@@ -143,6 +143,8 @@ def main() -> int:
     ap.add_argument("--no-color", action="store_true")
     ap.add_argument("--no-strong", action="store_true", help="v1 augmentation only")
     ap.add_argument("--stride", type=int, default=1, help="keep 1 frame out of N (low-RAM machines)")
+    ap.add_argument("--select-throttle", type=float, default=0.1,
+                    help="weight of the throttle error in the epoch-selection score (steering weight = 1)")
     ap.add_argument("--seed", type=int, default=0, help="data order / augmentation")
     ap.add_argument("--init-seed", type=int, default=0,
                     help="initial weights of the head: keep it equal across runs that will be averaged (soup)")
@@ -301,7 +303,7 @@ def main() -> int:
 
         seen, unseen = mean_over(train_scenes), (mean_over(unseen_scenes) if unseen_scenes else None)
         sel = unseen or seen
-        val = sel[0] + 0.5 * sel[1] + 0.1 * sel[2]
+        val = sel[0] + args.select_throttle * sel[1]      # steering error decides (generalisation)
         rec = {"epoch": ep + 1, "val_loss": round(val, 5),
                "seen_steer_rmse": round(seen[0] ** 0.5, 4), "seen_throttle_mse": round(seen[1], 5),
                "unseen_steer_rmse": round(unseen[0] ** 0.5, 4) if unseen else None,
