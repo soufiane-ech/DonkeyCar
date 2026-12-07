@@ -15,7 +15,6 @@ Nothing is written outside docs/telemetry_probe/<timestamp>/.
 The car only moves gently (throttle 0.2 for 2 s) unless --no-drive is given.
 
 Usage (simulator running, from the project root):
-    conda activate donkeycar_env
     python tools/probe_telemetry.py
     python tools/probe_telemetry.py --scene roboracingleague_1 --no-drive
 """

@@ -61,13 +61,27 @@ docs/
 Les données (`data/`, plusieurs Go) ne sont pas versionnées ; elles se régénèrent avec
 `tools/collect_all.py`.
 
+## Installation
+
+1. **Python 3.10** et **git** (requis pour installer gym-donkeycar), puis les dépendances
+   (PyTorch version CPU, aucun GPU nécessaire) :
+
+   ```
+   python -m venv venv
+   venv\Scripts\activate           # Linux / macOS : source venv/bin/activate
+   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+   ```
+
+2. **Simulateur DonkeySim** : télécharger l'archive correspondant à votre système dans les
+   *releases* de [gym-donkeycar](https://github.com/tawnkramer/gym-donkeycar/releases),
+   la décompresser et lancer `donkey_sim.exe` (ou l'exécutable équivalent). Le code se connecte
+   au simulateur sur `127.0.0.1:9091` et charge lui-même la piste demandée.
+
 ## Utilisation
 
-Lancer le simulateur (`donkey_sim.exe`), puis :
+Simulateur lancé, environnement activé :
 
 ```
-conda activate donkeycar_env
-
 # conduite par un modèle
 python scripts/run_driver.py --driver cnn --model models/cnn_multi_v1.pt --scene mini_monaco --minutes 2
 

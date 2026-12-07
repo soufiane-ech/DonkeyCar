@@ -5,7 +5,6 @@ Drive the car with the keyboard in a pygame window that shows the car's camera
 and the current command/telemetry. Press R to record: every frame is then saved
 with the command you sent (SessionRecorder -> data/raw/<session>/).
 
-    conda activate donkeycar_env
     python scripts/drive_manual.py
     python scripts/drive_manual.py --tag recovery --notes "edge recoveries, clockwise"
     python scripts/drive_manual.py --cruise 0.3 --reload

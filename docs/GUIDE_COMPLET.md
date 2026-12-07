@@ -70,7 +70,7 @@ projet.
 |---|---|---|
 | **DonkeySim** (`donkey_sim.exe`, Unity) | Le simulateur : piste, voiture, physique, caméra | Simulateur officiel du projet DonkeyCar |
 | **gym_donkeycar 1.3.1** | Fournit `SDClient`, la classe de base qui gère la connexion TCP au simulateur | On réutilise seulement la couche réseau ; tout le reste est à nous |
-| **Python 3.10**, env. conda `donkeycar_env` | Langage | Compatible avec gym_donkeycar |
+| **Python 3.10** (dépendances : `requirements.txt`) | Langage | Compatible avec gym_donkeycar |
 | **NumPy** | Tableaux d'images et de nombres | Standard |
 | **Pillow (PIL)** | Décoder les images PNG/JPEG, redimensionner | Simple, pas besoin d'OpenCV |
 | **pygame** | Fenêtre de conduite manuelle au clavier (optionnel) | Clavier + affichage d'images faciles |
