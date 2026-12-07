@@ -106,7 +106,7 @@ def main() -> int:
     laps = LapCounter()
     clean_laps = []          # lap times of laps completed with no departure/collision
     lap_ok = True
-    stats = {"skipped": 0, "frames": 0, "departures": 0, "collisions": 0, "stuck": 0, "speed": [], "abs_cte": []}
+    stats = {"skipped": 0, "frames": 0, "departures": 0, "collisions": 0, "stuck": 0, "speed": [], "abs_cte": [], "sim_s": 0.0}
     rec = None
     sim_cfg = SimConfig(scene=args.scene) if args.scene else SimConfig()
     with DonkeyClient(sim_cfg) as client:
@@ -186,6 +186,7 @@ def main() -> int:
                 rec.record(tel, label, lap_count=laps.laps,
                            mode="recovery" if noise is not None and noise.active else "normal")
             stats["frames"] += 1
+            stats["sim_s"] += dt
             stats["speed"].append(tel.speed)
             stats["abs_cte"].append(abs(tel.cte))
             if laps.update(tel):
@@ -226,6 +227,7 @@ def main() -> int:
         "clean_laps_s": [round(t, 2) for t in clean_laps],
         "skipped_frames": stats["skipped"],
         "collisions": stats["collisions"], "departures": stats["departures"], "stuck": stats["stuck"],
+        "sim_seconds": round(stats["sim_s"], 1),
         "mean_speed": round(statistics.fmean(stats["speed"]), 2) if stats["speed"] else None,
         "mean_abs_cte": round(statistics.fmean(stats["abs_cte"]), 3) if stats["abs_cte"] else None,
         "max_abs_cte": round(max(stats["abs_cte"]), 3) if stats["abs_cte"] else None,

@@ -44,13 +44,18 @@ def evaluate(client, nodes, s: AutopilotSettings, flying_laps: int, cte_max: flo
     laps, lap_start, prev, visited, max_cte, ok = [], None, None, set(), 0.0, True
     armed = False   # departure check starts once the car reached the centre line (some tracks,
     #                 e.g. circuit_launch, start the car beside it: |cte| ~ 4 on a wide road)
-    t_start = time.perf_counter()
+    # time limit in SIMULATOR time (heavy tracks such as mountain_track render slower than real
+    # time on this PC), plus a generous wall-clock safety limit
+    t_start, sim_t0 = time.perf_counter(), None
     while len(laps) < 1 + flying_laps:
-        if time.perf_counter() - t_start > 40 * (1 + flying_laps):
-            return {"ok": False, "reason": "timeout", "laps": laps}
+        if time.perf_counter() - t_start > 150 * (1 + flying_laps):
+            return {"ok": False, "reason": "timeout (wall clock)", "laps": laps}
         tel = client.get_frame(timeout=1.0)
         if tel is None:
             continue
+        sim_t0 = tel.sim_time if sim_t0 is None else sim_t0
+        if tel.sim_time - sim_t0 > 40 * (1 + flying_laps):
+            return {"ok": False, "reason": "timeout", "laps": laps}
         if lap_start is None:
             if tel.hit != "none":                            # stale value right after reset
                 client.send_controls(0, 0, 0)
