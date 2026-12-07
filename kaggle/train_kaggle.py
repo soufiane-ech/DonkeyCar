@@ -142,6 +142,7 @@ def main() -> int:
     ap.add_argument("--no-flip", action="store_true")
     ap.add_argument("--no-color", action="store_true")
     ap.add_argument("--no-strong", action="store_true", help="v1 augmentation only")
+    ap.add_argument("--stride", type=int, default=1, help="keep 1 frame out of N (low-RAM machines)")
     ap.add_argument("--seed", type=int, default=0, help="data order / augmentation")
     ap.add_argument("--init-seed", type=int, default=0,
                     help="initial weights of the head: keep it equal across runs that will be averaged (soup)")
@@ -153,22 +154,30 @@ def main() -> int:
     # ------------------------------------------------------------------ data
     folder = find_data(Path(args.data))
     index = json.loads((folder / "index.json").read_text(encoding="utf-8"))
-    Xs, Vs, Ys, vals, scenes, used = [], [], [], [], [], []
+    keep = [e for e in index if e["scene"] not in args.exclude_scenes]
     for e in index:
-        if e["scene"] in args.exclude_scenes:
+        if e not in keep:
             print(f"  skip {e['session']} (test track {e['scene']})")
-            continue
-        X, V, Y = load_arrays(folder, e["file"])
-        n = len(X)
-        Xs.append(X), Vs.append(V.astype(np.float32)), Ys.append(Y.astype(np.float32))
+    total = sum(len(range(0, e["frames"], args.stride)) for e in keep)
+    X, pos = None, 0                              # filled in place: no 2x memory peak
+    Vs, Ys, vals, scenes, used = [], [], [], [], []
+    for e in keep:
+        Xe, V, Y = load_arrays(folder, e["file"])
+        Xe, V, Y = Xe[::args.stride], V[::args.stride], Y[::args.stride]
+        n = len(Xe)
+        if X is None:
+            X = np.empty((total,) + Xe.shape[1:], np.uint8)
+        X[pos:pos + n] = Xe
+        pos += n
+        del Xe
+        Vs.append(V.astype(np.float32)), Ys.append(Y.astype(np.float32))
         unseen = e["scene"] in args.val_scenes
         vals.append(np.ones(n, bool) if unseen else np.arange(n) >= n * (1 - args.val))
         scenes.append(np.full(n, e["scene"]))
         used.append(e["session"])
         print(f"  {e['session']}: {n} frames ({e['scene']}{', VALIDATION ONLY' if unseen else ''})", flush=True)
-    X, V, Y = np.concatenate(Xs), np.concatenate(Vs), np.concatenate(Ys)
+    X, V, Y = X[:pos], np.concatenate(Vs), np.concatenate(Ys)
     is_val, S = np.concatenate(vals), np.concatenate(scenes)
-    del Xs
     tr, va = np.where(~is_val)[0], np.where(is_val)[0]
     scene_names = sorted(str(s) for s in set(S))
     train_scenes = [sc for sc in scene_names if sc not in args.val_scenes]
